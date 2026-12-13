@@ -1,0 +1,224 @@
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ /*
+  * File: z_player.c
+@@ -4097,4 +4098,13 @@
+             *outSpeedTarget = (*outSpeedTarget * 0.14f) - (8.0f * floorPitchInfluence * floorPitchInfluence);
+             *outSpeedTarget = CLAMP(*outSpeedTarget, 0.0f, speedCap);
++            if ((this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) && this == GET_PLAYER(play) &&
++                !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27 | PLAYER_STATE1_CARRYING_ACTOR)) &&
++                !Player_InCsMode(play) && !Play_InCsMode(play)) {
++                if (FA_CHEAT(FA_RUN)) {
++                    *outSpeedTarget *= 1.4f;
++                } else if (FA_ENABLED(FA_HOOD) && this->currentMask == PLAYER_MASK_BUNNY) {
++                    *outSpeedTarget *= 1.2f;
++                }
++            }
+ 
+             return true;
+@@ -12119,7 +12129,12 @@
+     u16 pressed = input->press.button;
+ 
+-    if ((pressed != BTN_DLEFT && pressed != BTN_DRIGHT) || input->cur.button != pressed ||
+-        this != GET_PLAYER(play) || !LINK_IS_ADULT || this->actionFunc != Player_Action_Idle ||
+-        !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || IS_PAUSED(&play->pauseCtx) ||
++    s32 swimming = this->actionFunc == Player_Action_8084DAB4;
++    s32 grounded = this->actionFunc == Player_Action_Idle && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND);
++    u8 instrument;
++
++    if (!FA_ENABLED(FA_SHORTCUTS) || input->cur.button != pressed ||
++        (pressed != BTN_DLEFT && pressed != BTN_DRIGHT && pressed != BTN_DDOWN) ||
++        this != GET_PLAYER(play) || (!grounded && !(swimming && pressed == BTN_DLEFT)) ||
++        IS_PAUSED(&play->pauseCtx) ||
+         play->msgCtx.msgMode != MSGMODE_NONE || this->textboxBtnCooldownTimer != 0 ||
+         play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
+@@ -12129,4 +12144,14 @@
+         return;
+     }
++    if (pressed == BTN_DDOWN) {
++        instrument = INV_CONTENT(ITEM_OCARINA_FAIRY);
++        if (!play->interfaceCtx.restrictions.ocarina && !play->shootingGalleryStatus && !play->bombchuBowlingStatus &&
++            !(this->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27)) &&
++            (instrument == ITEM_OCARINA_FAIRY || instrument == ITEM_OCARINA_OF_TIME)) {
++            Player_UseItem(play, this, instrument);
++        }
++        return;
++    }
++    if (!LINK_IS_ADULT) return;
+     boots = pressed == BTN_DLEFT ? EQUIP_VALUE_BOOTS_IRON : EQUIP_VALUE_BOOTS_HOVER;
+     if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == boots) {
+@@ -12414,7 +12439,9 @@
+     s16 temp2;
+     s16 temp3;
++    s16 lookY = sControlInput->rel.stick_y;
++    if (FA_ENABLED(FA_INVERT)) lookY = -lookY;
+ 
+     if (!func_8002DD78(this) && !func_808334B4(this) && !arg2) {
+-        temp2 = sControlInput->rel.stick_y * 240.0f;
++        temp2 = lookY * 240.0f;
+         Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
+ 
+@@ -12424,6 +12451,6 @@
+     } else {
+         temp1 = (this->stateFlags1 & PLAYER_STATE1_23) ? 3500 : 14000;
+-        temp3 = ((sControlInput->rel.stick_y >= 0) ? 1 : -1) *
+-                (s32)((1.0f - Math_CosS(sControlInput->rel.stick_y * 200)) * 1500.0f);
++        temp3 = ((lookY >= 0) ? 1 : -1) *
++                (s32)((1.0f - Math_CosS(lookY * 200)) * 1500.0f);
+         this->actor.focus.rot.x += temp3;
+         this->actor.focus.rot.x = CLAMP(this->actor.focus.rot.x, -temp1, temp1);
+@@ -12913,4 +12940,5 @@
+     }
+ 
++    if (FA_ENABLED(FA_CLIMB) && phi_f0 > 1.0f) phi_f0 *= 1.18f;
+     this->skelAnime.playSpeed = phi_f2 * phi_f0;
+ 
+@@ -13578,4 +13606,5 @@
+         }
+ 
++        if (FA_ENABLED(FA_SWIM) && speedTarget > 0.0f) speedTarget *= 1.2f;
+         func_8084D530(this, &this->speedXZ, speedTarget, yawTarget);
+     }
+--- a/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
++++ b/src/overlays/actors/ovl_Obj_Oshihiki/z_obj_oshihiki.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ /*
+  * File: z_obj_oshihiki.c
+@@ -561,5 +562,5 @@
+     this->pushSpeed += 0.5f;
+     this->stateFlags |= PUSHBLOCK_PUSH;
+-    this->pushSpeed = CLAMP_MAX(this->pushSpeed, 2.0f);
++    this->pushSpeed = CLAMP_MAX(this->pushSpeed, (FA_ENABLED(FA_PUSH) ? 3.0f : 2.0f));
+     stopFlag = Math_StepToF(&this->pushDist, 20.0f, this->pushSpeed);
+     pushDistSigned = ((this->direction >= 0.0f) ? 1.0f : -1.0f) * this->pushDist;
+--- a/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
++++ b/src/overlays/actors/ovl_En_Ossan/z_en_ossan.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "ootfa_controls.h"
+ #include "z_en_ossan.h"
+@@ -1838,5 +1839,5 @@
+ // returns true if animation has completed
+ s32 EnOssan_TakeItemOffShelf(EnOssan* this) {
+-    Math_ApproachF(&this->shopItemSelectedTween, 1.0f, 1.0f, 0.15f);
++    Math_ApproachF(&this->shopItemSelectedTween, 1.0f, 1.0f, FA_ENABLED(FA_SHOP) ? 0.30f : 0.15f);
+     if (this->shopItemSelectedTween >= 0.85f) {
+         this->shopItemSelectedTween = 1.0f;
+@@ -1852,5 +1853,5 @@
+ // returns true if animation has completed
+ s32 EnOssan_ReturnItemToShelf(EnOssan* this) {
+-    Math_ApproachF(&this->shopItemSelectedTween, 0.0f, 1.0f, 0.15f);
++    Math_ApproachF(&this->shopItemSelectedTween, 0.0f, 1.0f, FA_ENABLED(FA_SHOP) ? 0.30f : 0.15f);
+     if (this->shopItemSelectedTween <= 0.15f) {
+         this->shopItemSelectedTween = 0.0f;
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -4407,5 +4407,7 @@
+                     msgCtx->textDrawPos < msgCtx->decodedTextLen &&
+                     msgCtx->textDrawPos < OOTFA_V6_DECODED &&
+-                    (FA_ENABLED(FA_FAST_TEXT) || CHECK_BTN_ALL(input->cur.button, BTN_R)) &&
++                    (FA_ENABLED(FA_FAST_TEXT) || CHECK_BTN_ALL(input->cur.button, BTN_R) ||
++                     (FA_ENABLED(FA_PICKUP) && msgCtx->textBoxType == TEXTBOX_TYPE_BLUE &&
++                      (GET_PLAYER(play)->stateFlags1 & PLAYER_STATE1_10))) &&
+                     sOotfaV6Positions[msgCtx->textDrawPos - 1].kind == OOTFA_V6_GLYPH &&
+                     sOotfaV6Positions[msgCtx->textDrawPos].kind == OOTFA_V6_GLYPH) {
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "array_count.h"
+ #include "attributes.h"
+@@ -2253,4 +2254,9 @@
+     UNUSED_NDEBUG u16 healthLevel;
+ 
++    if (amount < 0 && FA_CHEAT(FA_LIFE)) return true;
++    if (amount < 0 && FA_ENABLED(FA_HARD)) {
++        amount = amount < -16384 ? -32768 : amount * 2;
++    }
++
+     PRINTF(T("＊＊＊＊＊  増減=%d (now=%d, max=%d)  ＊＊＊", "*****  Fluctuation=%d (now=%d, max=%d)  ***"), amount,
+            gSaveContext.save.info.playerData.health, gSaveContext.save.info.playerData.healthCapacity);
+@@ -2299,8 +2305,10 @@
+ 
+ void Rupees_ChangeBy(s16 rupeeChange) {
++    if (rupeeChange < 0 && FA_CHEAT(FA_MONEY)) return;
+     gSaveContext.rupeeAccumulator += rupeeChange;
+ }
+ 
+ void Inventory_ChangeAmmo(s16 item, s16 ammoChange) {
++    if (ammoChange < 0 && FA_CHEAT(FA_SUPPLY)) return;
+     PRINTF(T("アイテム = (%d)    数 = (%d + %d)  ", "Item = (%d)    Amount = (%d + %d)  "), item, AMMO(item),
+            ammoChange);
+@@ -2498,4 +2506,10 @@
+     s16 borderChangeB;
+     s16 temp; // target for magicCapacity, or magicBorderIndex
++
++    if (FA_CHEAT(FA_MAGIC) && gSaveContext.save.info.playerData.isMagicAcquired &&
++        (gSaveContext.magicState == MAGIC_STATE_IDLE || gSaveContext.magicState == MAGIC_STATE_CONSUME_LENS) &&
++        gSaveContext.magicCapacity > 0) {
++        gSaveContext.save.info.playerData.magic = gSaveContext.magicCapacity;
++    }
+ 
+     switch (gSaveContext.magicState) {
+@@ -4202,10 +4216,10 @@
+ 
+     if (sEnvHazard == PLAYER_ENV_HAZARD_HOTROOM) {
+-        if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_GORON) {
++        if (FA_CHEAT(FA_COOL) || CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_GORON) {
+             sEnvHazard = PLAYER_ENV_HAZARD_NONE;
+         }
+     } else if ((Player_GetEnvironmentalHazard(play) >= PLAYER_ENV_HAZARD_UNDERWATER_FLOOR) &&
+                (Player_GetEnvironmentalHazard(play) <= PLAYER_ENV_HAZARD_UNDERWATER_FREE)) {
+-        if (CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_ZORA) {
++        if (FA_CHEAT(FA_AIR) || CUR_EQUIP_VALUE(EQUIP_TYPE_TUNIC) == EQUIP_VALUE_TUNIC_ZORA) {
+             sEnvHazard = PLAYER_ENV_HAZARD_NONE;
+         }
+--- a/src/overlays/actors/ovl_En_Horse/z_en_horse.c
++++ b/src/overlays/actors/ovl_En_Horse/z_en_horse.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ /**
+  * File: z_en_horse.c
+@@ -3370,4 +3371,7 @@
+ 
+ void EnHorse_RegenBoost(EnHorse* this, PlayState* play) {
++    if (FA_CHEAT(FA_CARROTS) && this->type == HORSE_EPONA && this->numBoosts < 6) {
++        this->boostRegenTime = 0;
++    }
+     if (this->numBoosts < 6 && this->numBoosts > 0) {
+         this->boostRegenTime--;
+--- a/src/code/z_player_lib.c
++++ b/src/code/z_player_lib.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "array_count.h"
+ #include "libc64/math64.h"
+@@ -1072,4 +1073,10 @@
+ #endif
+ 
++// Cosmetic only. Equipment, resistance and inventory keep the original tunic.
++static Color_RGB8 sFaLooks[] = {
++    { 24, 28, 44 }, { 224, 227, 247 }, { 89, 39, 154 },
++    { 16, 164, 155 }, { 232, 153, 27 }, { 198, 36, 102 },
++};
++
+ Color_RGB8 sTunicColors[PLAYER_TUNIC_MAX] = {
+     { 30, 105, 27 }, // PLAYER_TUNIC_KOKIRI
+@@ -1125,4 +1132,5 @@
+ 
+     color = &sTunicColors[tunic];
++    if (gOotfaOutfit && gOotfaOutfit <= 6) color = &sFaLooks[gOotfaOutfit - 1];
+     gDPSetEnvColor(POLY_OPA_DISP++, color->r, color->g, color->b, 0);
+ 
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -1044,4 +1044,6 @@
+     }
+ 
++    gOotfaCheats = 0;
++    gOotfaOutfit = 0;
+     gOotfaOptions = Ootfa_LoadOptions(sramCtx->readBuff);
+     gSaveContext.soundSetting = sramCtx->readBuff[SRAM_HEADER_SOUND] & 3;

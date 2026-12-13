@@ -21,5 +21,18 @@
 extern u16 gOotfaOptions;
 #define FA_ENABLED(flag) ((gOotfaOptions & (flag)) != 0)
 
+// Temporary modifiers, outside both the SRAM header and save slots.
+extern u16 gOotfaCheats;
+extern u8 gOotfaOutfit;
+#define FA_LIFE    (1 << 0)
+#define FA_MAGIC   (1 << 1)
+#define FA_AIR     (1 << 2)
+#define FA_COOL    (1 << 3)
+#define FA_CARROTS (1 << 4)
+#define FA_MONEY   (1 << 5)
+#define FA_SUPPLY  (1 << 6)
+#define FA_RUN     (1 << 7)
+#define FA_CHEAT(flag) ((gOotfaCheats & (flag)) != 0)
+
 void Ootfa_SaveOptions(u8* header);
 #endif

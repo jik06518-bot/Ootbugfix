@@ -17,3 +17,6 @@ void Ootfa_SaveOptions(u8* header) {
     header[14] = gOotfaOptions & 0xFF;
     header[15] = 0xA9 ^ header[13] ^ header[14];
 }
+
+u16 gOotfaCheats;
+u8 gOotfaOutfit;

@@ -9,7 +9,7 @@ from plus_assets import generate, font_path, i4
 from menu_assets import emit
 
 ROOT = Path(__file__).resolve().parent / 'enhancements'
-PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display', 'memory')]
+PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display', 'memory', 'play')]
 
 
 def install_assets(tree, ref):

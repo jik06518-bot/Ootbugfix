@@ -6,13 +6,16 @@ typedef int32_t s32;
 typedef uint32_t u32;
 typedef uint16_t u16;
 typedef uint8_t u8;
-typedef struct { int beatingHeartOscillator, beatingHeartOscillatorDirection; } InterfaceContext;
+typedef struct { int beatingHeartOscillator, beatingHeartOscillatorDirection; struct { int ocarina; } restrictions; } InterfaceContext;
 typedef struct { struct { int bgCheckFlags; } actor; int actionFunc, textboxBtnCooldownTimer, stateFlags1, stateFlags2, currentBoots; } Player;
 typedef struct { struct { u16 button; } cur, press; } Input;
-typedef struct { int pauseCtx, transitionTrigger, transitionMode; struct { int msgMode; } msgCtx; InterfaceContext interfaceCtx; } PlayState;
+typedef struct { int shootingGalleryStatus, bombchuBowlingStatus, pauseCtx, transitionTrigger, transitionMode; struct { int msgMode; } msgCtx; InterfaceContext interfaceCtx; } PlayState;
 static struct { int16_t rupeeAccumulator; struct { struct { struct { int16_t rupees; } playerData; } info; } save; } gSaveContext;
 static int capacity, owned, equipped, changes, adult, cs, cutscene, testCritical, alerts, sOotfaAlertSkip;
 static Player link;
+static int testInstrument, used;
+#define INV_CONTENT(x) testInstrument
+#define Player_UseItem(p, l, id) (used = (id))
 #define CUR_CAPACITY(x) capacity
 #define PRINTF(...) ((void)0)
 #define SFX_PLAY_CENTERED(x) ((void)0)
@@ -30,7 +33,8 @@ static Player link;
 #define Player_SetBootData(p,l) (++changes)
 enum { MSGMODE_NONE=0, TRANS_TRIGGER_OFF=0, TRANS_MODE_OFF=0, Player_Action_Idle=0,
        BGCHECKFLAG_GROUND=1, BTN_DLEFT=2, BTN_DRIGHT=1,
-       PLAYER_STATE1_CARRYING_ACTOR=1, PLAYER_STATE1_TALKING=2,
+       BTN_DDOWN=8, Player_Action_8084DAB4=3, ITEM_OCARINA_FAIRY=7, ITEM_OCARINA_OF_TIME=8,
+       PLAYER_STATE1_23=4, PLAYER_STATE1_27=8, PLAYER_STATE1_CARRYING_ACTOR=1, PLAYER_STATE1_TALKING=2,
        PLAYER_STATE2_USING_OCARINA=1, PLAYER_STATE2_CRAWLING=2,
        EQUIP_VALUE_BOOTS_KOKIRI=1, EQUIP_VALUE_BOOTS_IRON=2, EQUIP_VALUE_BOOTS_HOVER=3 };
 
@@ -82,6 +86,40 @@ static void check_boots(void) {
     }
 }
 
+static void check_shortcuts(void) {
+    PlayState p = {0};
+    Input i = {{BTN_DDOWN},{BTN_DDOWN}};
+    for (adult = 0; adult <= 1; ++adult) {
+        for (testInstrument = 0; testInstrument <= 255; ++testInstrument) {
+            used = 0;
+            Ootfa_QuickBoots(&link, &p, &i);
+            assert(used == (testInstrument == 7 || testInstrument == 8 ? testInstrument : 0));
+        }
+    }
+    testInstrument = 7;
+    int *blocked[] = {&p.shootingGalleryStatus, &p.bombchuBowlingStatus, &p.interfaceCtx.restrictions.ocarina};
+    for (int j=0; j<3; ++j) {
+        *blocked[j] = 1;
+        Ootfa_QuickBoots(&link, &p, &i);
+        assert(!used);
+        *blocked[j] = 0;
+    }
+    adult = 1; owned = 7; equipped = 1;
+    link.actionFunc = Player_Action_8084DAB4; link.actor.bgCheckFlags = 0;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(!used);
+    i.press.button = i.cur.button = BTN_DRIGHT;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(!changes);
+    i.press.button = i.cur.button = BTN_DLEFT;
+    gOotfaOptions &= ~FA_SHORTCUTS;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(!changes);
+    gOotfaOptions = FA_DEFAULT;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(changes == 1 && equipped == 2);
+}
+
 static void check_alarms(void) {
     PlayState p = {0};
     testCritical = 1;
@@ -123,6 +161,7 @@ int main(void) {
             for (int delta=-510; delta<=510; ++delta) check_wallet(n,delta);
     }
     check_boots();
+    check_shortcuts();
     check_alarms();
     puts("Wallet limits, conditional boots, alert cadence and reset OK");
 }
