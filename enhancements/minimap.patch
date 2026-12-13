@@ -1,0 +1,79 @@
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+@@ -2179,4 +2179,7 @@
+ #endif
+ 
++    gOotfaCheats = 0;
++    gOotfaOutfit = 0;
++    gOotfaBoxOpen = false;
+     Sram_Alloc(&this->state, &this->sramCtx);
+ 
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "play_state.h"
+ 
+@@ -1161,5 +1162,5 @@
+     }
+ 
+-    if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
++    if (gSaveContext.gameMode == GAMEMODE_NORMAL && !(IS_PAUSED(&this->pauseCtx) && gOotfaBoxOpen)) {
+         Interface_Draw(this);
+     }
+--- a/src/code/z_map_exp.c
++++ b/src/code/z_map_exp.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "gfx.h"
+ #include "gfx_setupdl.h"
+@@ -389,5 +390,9 @@
+         MATRIX_FINALIZE_AND_LOAD(OVERLAY_DISP++, play->state.gfxCtx, "../z_map_exp.c", 585);
+ 
+-        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 200, 255, 0, 255);
++        if (FA_ENABLED(FA_CONTRAST)) {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 235, 65, 255);
++        } else {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 200, 255, 0, 255);
++        }
+         gSPDisplayList(OVERLAY_DISP++, gCompassArrowDL);
+ 
+@@ -402,5 +407,9 @@
+         MATRIX_FINALIZE_AND_LOAD(OVERLAY_DISP++, play->state.gfxCtx, "../z_map_exp.c", 603);
+ 
+-        gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, 200, 0, 0, 255);
++        if (FA_ENABLED(FA_CONTRAST)) {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, 255, 86, 74, 255);
++        } else {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0xFF, 200, 0, 0, 255);
++        }
+         gSPDisplayList(OVERLAY_DISP++, gCompassArrowDL);
+     }
+@@ -441,4 +450,13 @@
+                                                G_TX_NOLOD);
+ 
++                        // Reuse the loaded map tile to outline the bright edges on pale backgrounds.
++                        if (FA_ENABLED(FA_CONTRAST)) {
++                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, interfaceCtx->minimapAlpha);
++                            gSPTextureRectangle(OVERLAY_DISP++, (R_DGN_MINIMAP_X + 1) << 2, (R_DGN_MINIMAP_Y + 1) << 2,
++                                                ((R_DGN_MINIMAP_X + 1) + MAP_I_TEX_WIDTH) << 2,
++                                                ((R_DGN_MINIMAP_Y + 1) + MAP_I_TEX_HEIGHT) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10,
++                                                1 << 10);
++                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 132, 248, 255, interfaceCtx->minimapAlpha);
++                        }
+                         gSPTextureRectangle(OVERLAY_DISP++, R_DGN_MINIMAP_X << 2, R_DGN_MINIMAP_Y << 2,
+                                             (R_DGN_MINIMAP_X + MAP_I_TEX_WIDTH) << 2,
+@@ -498,4 +516,13 @@
+                                            G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
+ 
++                    // Reuse the loaded map tile to outline the bright edges on pale backgrounds.
++                    if (FA_ENABLED(FA_CONTRAST)) {
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, interfaceCtx->minimapAlpha);
++                        gSPTextureRectangle(OVERLAY_DISP++, (R_OW_MINIMAP_X + 1) << 2, (R_OW_MINIMAP_Y + 1) << 2,
++                                            ((R_OW_MINIMAP_X + 1) + gMapData->owMinimapWidth[mapIndex]) << 2,
++                                            ((R_OW_MINIMAP_Y + 1) + gMapData->owMinimapHeight[mapIndex]) << 2, G_TX_RENDERTILE, 0,
++                                            0, 1 << 10, 1 << 10);
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 68, 242, 255, interfaceCtx->minimapAlpha);
++                    }
+                     gSPTextureRectangle(OVERLAY_DISP++, R_OW_MINIMAP_X << 2, R_OW_MINIMAP_Y << 2,
+                                         (R_OW_MINIMAP_X + gMapData->owMinimapWidth[mapIndex]) << 2,

@@ -1,0 +1,27 @@
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -3441,4 +3441,6 @@
+ }
+ 
++#include "ootfa_cheatbox.inc"
++
+ void KaleidoScope_Draw(PlayState* play) {
+     Input* input = &play->state.input[0];
+@@ -3446,4 +3448,10 @@
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+ 
++    if (gOotfaBoxOpen) {
++        OPEN_DISPS(play->state.gfxCtx, "../z_kaleido_scope_PAL.c", 3188);
++        OVERLAY_DISP = Ootfa_DrawCheats(OVERLAY_DISP);
++        CLOSE_DISPS(play->state.gfxCtx, "../z_kaleido_scope_PAL.c", 3188);
++        return;
++    }
+     OPEN_DISPS(play->state.gfxCtx, "../z_kaleido_scope_PAL.c", 3188);
+ 
+@@ -3701,4 +3709,6 @@
+     s16 stepB;
+     s16 stepA;
++
++    if (Ootfa_CheatInput(pauseCtx, input)) return;
+ 
+     if ((R_PAUSE_BG_PRERENDER_STATE >= PAUSE_BG_PRERENDER_READY) &&

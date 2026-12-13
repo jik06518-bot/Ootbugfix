@@ -6,10 +6,10 @@ import sys
 import tempfile
 
 from plus_assets import generate, font_path, i4
-from menu_assets import emit
+from menu_assets import CHEATS, emit
 
 ROOT = Path(__file__).resolve().parent / 'enhancements'
-PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display', 'memory', 'play')]
+PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display', 'memory', 'play', 'cheatbox', 'minimap')]
 
 
 def install_assets(tree, ref):
@@ -25,9 +25,13 @@ extern u8* gOotfaPage;
 """)
     generate(tree, ref)
     emit(choose/'ootfa_labels.inc', font_path(ref), i4)
+    pause = tree/'src/overlays/misc/ovl_kaleido_scope'
+    emit(pause/'ootfa_cheat_labels.inc', font_path(ref), i4, CHEATS)
     for folder, name in [(tree/'include', 'ootfa_controls.h'),
                          (tree/'include', 'ootfa_settings.h'),
                          (tree/'src/code', 'ootfa_preferences.inc'),
+                         (tree/'include', 'ootfa_panel.h'),
+                         (pause, 'ootfa_cheatbox.inc'),
                          (choose, 'ootfa_options.inc')]:
         shutil.copyfile(ROOT/name, folder/name)
 
@@ -37,7 +41,9 @@ def apply(tree, ref):
     if rev != '9c488d1fc73b1706eeabaf6cda76798161ca1ede':
         raise ValueError('Expected zeldaret/oot at the pinned revision')
     header = tree / 'include/ootfa_controls.h'
-    generated = [header, tree / 'include/ootfa_settings.h', tree / 'src/code/ootfa_preferences.inc',
+    generated = [header, tree / 'include/ootfa_panel.h', tree / 'src/code/ootfa_paged.inc',
+                 tree / 'src/overlays/misc/ovl_kaleido_scope/ootfa_cheat_labels.inc',
+                 tree / 'src/overlays/misc/ovl_kaleido_scope/ootfa_cheatbox.inc', tree / 'include/ootfa_settings.h', tree / 'src/code/ootfa_preferences.inc',
                  tree / 'src/overlays/gamestates/ovl_file_choose/ootfa_options.inc',
                  tree / 'src/overlays/gamestates/ovl_file_choose/ootfa_labels.inc', tree / 'src/code/ootfa_digits.inc',
                  tree / 'src/overlays/gamestates/ovl_file_choose/ootfa_keyboard_hint.inc']

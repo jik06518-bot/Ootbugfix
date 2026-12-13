@@ -7,7 +7,7 @@ ROWS = [
     'حالت صدا', 'هدف‌گیری با زد', 'سرعت متن', 'هشدار کمبود جان', 'کنتراست بالا',
     'میان‌برهای جهت‌نما', 'تکرار حرکت نشانگر', 'دریافت سریع آیتم', 'خرید سریع', 'معکوس کردن نگاه عمودی',
     'بالا رفتن سریع', 'هل دادن سریع', 'شنای سریع', 'دویدن با کلاه خرگوشی', 'آسیب دوبرابر',
-    'اجرای ساز', 'چکمهٔ آهنی', 'چکمهٔ شناور', 'نمایش سریع متن', 'راهنمای نقشه',
+    'اجرای ساز', 'چکمهٔ آهنی', 'چکمهٔ شناور', 'نمایش سریع متن', 'چیت باکس در توقف',
 ]
 VALUES = [
     'استریو', 'مونو', 'هدفون', 'فراگیر', 'تغییر', 'نگه‌داشتن', 'عادی', 'سریع',
@@ -17,14 +17,25 @@ VALUES = [
 FOOTER = ['L / R   صفحه', 'A   تغییر', 'B   ذخیره']
 
 
-def emit(path: Path, font: Path, encode):
+CHEATS = [
+    ('CheatRows', ['جان نامحدود', 'شارژ جادو', 'نفس زیر آب', 'مقاومت در گرما',
+                   'هویج ایپونا', 'حفظ روپیه', 'حفظ مهمات', 'دویدن سریع', 'رنگ لباس'], 136, 14),
+    ('CheatValues', ['خاموش', 'روشن', 'اصلی', 'مشکی', 'سفید', 'بنفش', 'فیروزه‌ای', 'طلایی', 'زرشکی'], 87, 14),
+    ('CheatTitle', ['چیت باکس', 'تا خروج از بازی'], 118, 16),
+    ('CheatHelp', ['A   تغییر', 'R   پاک کردن', 'B   بازگشت'], 83, 12),
+]
+
+
+def emit(path: Path, font: Path, encode, groups=None):
     """Only store the bounding rows, aligned to a full N64 texture word."""
     labels = []
     arrays = []
-    for group, strings, max_width, size in [
-        ('Tabs', TABS, 57, 14), ('Rows', ROWS, 142, 14),
-        ('Values', VALUES, 84, 14), ('Footer', FOOTER, 80, 12)
-    ]:
+    if groups is None:
+        groups = [
+            ('Tabs', TABS, 57, 14), ('Rows', ROWS, 142, 14),
+            ('Values', VALUES, 84, 14), ('Footer', FOOTER, 80, 12)
+        ]
+    for group, strings, max_width, size in groups:
         entries = []
         for i, label in enumerate(strings):
             for px in range(size, 9, -1):

@@ -24,6 +24,7 @@ extern u16 gOotfaOptions;
 // Temporary modifiers, outside both the SRAM header and save slots.
 extern u16 gOotfaCheats;
 extern u8 gOotfaOutfit;
+extern u8 gOotfaBoxOpen;
 #define FA_LIFE    (1 << 0)
 #define FA_MAGIC   (1 << 1)
 #define FA_AIR     (1 << 2)

@@ -20,3 +20,4 @@ void Ootfa_SaveOptions(u8* header) {
 
 u16 gOotfaCheats;
 u8 gOotfaOutfit;
+u8 gOotfaBoxOpen;
