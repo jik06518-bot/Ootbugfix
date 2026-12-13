@@ -1,0 +1,59 @@
+--- a/src/code/z_construct.c
++++ b/src/code/z_construct.c
+@@ -1,3 +1,6 @@
+ #include "ootfa_settings.h"
++#include "dma.h"
++
++u8* gOotfaPage;
+ #include "map.h"
+ #include "attributes.h"
+@@ -250,5 +253,13 @@
+     ASSERT(msgCtx->textboxSegment != NULL, "message->fukidashiSegment != NULL", "../z_construct.c", 352);
+ 
+-    Font_LoadOrderedFont(font);
++    // The Persian bank uses its own glyphs. Reuse the ordered-font buffer in
++    // this PlayState so its ROM data no longer displaces the actor heap.
++    if (gSaveContext.language == LANGUAGE_ENG) {
++        gOotfaPage = font->fontBuf;
++        DMA_REQUEST_SYNC(gOotfaPage, (uintptr_t)_nes_font_staticSegmentRomEnd - 0x9B20,
++                         0x9B20, "../z_construct.c", 349);
++    } else {
++        Font_LoadOrderedFont(font);
++    }
+ 
+     YREG(31) = 0;
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -1008,5 +1008,5 @@
+ };
+ 
+-#include "ootfa_v9_data.inc"
++#include "ootfa_paged.inc"
+ #include "ootfa_v9_runtime.inc"
+ #include "ootfa_name/message.inc"
+--- a/extracted/ntsc-1.2/assets/textures/nes_font_static/nes_font_static.c
++++ b/extracted/ntsc-1.2/assets/textures/nes_font_static/nes_font_static.c
+@@ -560,2 +560,4 @@
+ 
+ #include "ootfa_name_font_append.inc"
++// Filled and verified by package12.py. Nonzero first word keeps this in data.
++u64 gOotfaPageStorage[0x9B20 / 8] = { 0xFA12000000000001ULL };
+--- a/src/code/sys_cfb.c
++++ b/src/code/sys_cfb.c
+@@ -34,5 +34,6 @@
+             sSysCfbEnd = tmpFbEnd;
+ #else
+-            sSysCfbEnd = 0x80400000;
++            // Leave extra space below the framebuffers on 8 MiB systems.
++            sSysCfbEnd = 0x80440000;
+ #endif
+         }
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -343,5 +343,5 @@
+ #endif
+ 
+-    GameState_Realloc(&this->state, 0x1D4790);
++    GameState_Realloc(&this->state, osMemSize >= 0x800000 ? 0x1F4790 : 0x1D4790);
+ 
+ #if PLATFORM_N64

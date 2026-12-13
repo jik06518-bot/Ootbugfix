@@ -9,11 +9,20 @@ from plus_assets import generate, font_path, i4
 from menu_assets import emit
 
 ROOT = Path(__file__).resolve().parent / 'enhancements'
-PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display')]
+PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort', 'stability', 'menu', 'display', 'memory')]
 
 
 def install_assets(tree, ref):
     choose = tree/'src/overlays/gamestates/ovl_file_choose'
+    data = (tree/'src/code/ootfa_v9_data.inc').read_text()
+    declarations = [line for line in data.splitlines() if line.startswith(('#define', 'typedef'))]
+    metrics = data[data.index('static const u16 sOotfaV8IconGlyph'):data.index('static const u64 sOotfaV6Atlas')]
+    (tree/'src/code/ootfa_paged.inc').write_text('\n'.join(declarations) + '\n' + metrics + """
+extern u8* gOotfaPage;
+#define sOotfaV6Messages (*(const OotfaV6Message (*)[2112])gOotfaPage)
+#define sOotfaV6Choices (*(const OotfaV6Choice (*)[143])(gOotfaPage + 0x3180))
+#define sOotfaV6Atlas (gOotfaPage + 0x3720)
+""")
     generate(tree, ref)
     emit(choose/'ootfa_labels.inc', font_path(ref), i4)
     for folder, name in [(tree/'include', 'ootfa_controls.h'),
@@ -43,7 +52,7 @@ def patch_tree(tree, ref, reverse=False):
              if line.startswith('--- a/')}
     with tempfile.TemporaryDirectory() as work:
         stage = Path(work)
-        for file in files:
+        for file in files | {'src/code/ootfa_v9_data.inc'}:
             (stage/file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(tree/file, stage/file)
         args = ['git', 'apply', '--no-index']
@@ -55,7 +64,7 @@ def patch_tree(tree, ref, reverse=False):
             (stage/'include').mkdir(exist_ok=True)
             install_assets(stage, ref)
             for path in stage.rglob('*'):
-                if path.is_file():
+                if path.is_file() and path.name != 'ootfa_v9_data.inc':
                     shutil.copyfile(path, tree/path.relative_to(stage))
 
 

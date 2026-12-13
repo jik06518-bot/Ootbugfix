@@ -32,6 +32,17 @@ for i in ui:
     entry = dma[i]
     check(not entry.is_compressed,i)
     raw[entry.rom_start:entry.rom_start+entry.size] = translated
+name_font = segment(alpha,21)
+if plus:
+    # 2112 messages (6 bytes), 143 choices (10 bytes), ten pad bytes, 200 glyphs.
+    page = code[0x105d10:0x109426].ljust(0x3720, b'\0') + code[0x109a08:0x10fe08]
+    check(len(page) == 0x9b20 and len(page) <= 320*128, 'font page capacity')
+    check(not dma[20].is_compressed, 'font must be DMA-addressable')
+    marker = bytes.fromhex('fa12000000000001').ljust(len(page), b'\0')
+    check(segment(raw,20,offset) == name_font + marker, 'resident font storage')
+    at = dma[20].rom_start + len(name_font)
+    raw[at:at+len(page)] = page
+    name_font += page
 private = Path('private').resolve()
 source = private/('with-ui-plus.z64' if plus else 'with-ui.z64')
 target = private/('ootfa-us12-plus.z64' if plus else 'ootfa-us12.z64')
@@ -45,14 +56,15 @@ rom = target.read_bytes()
 check(rom[59:64]==b'CZLE\x02' and verify_crc6105(rom),'header or checksum')
 for i in ui:
     check(segment(rom,i,offset)==texture(i),i)
-check(segment(rom,20,offset)==segment(alpha,21),'name atlas')
+check(segment(rom,20,offset)==name_font,'name atlas')
 bank = segment(rom,22,offset)
 actual = segment(rom,27,offset)
 link = (build/'oot-ntsc-1.2.map').read_text()
 def addr(name):
     return int(re.search(r'0x([a-f0-9]+)\s+'+name+r'\b',link)[1],16)
 check(messages(actual,bank,addr('sNesMessageEntryTable')-addr('_codeSegmentStart'))==fa,'dialogue')
-check(actual.count(code[0x105d10:0x10fe08])==1,'native tables')
+metrics = code[0x109428:0x109a08] if plus else code[0x105d10:0x10fe08]
+check(actual.count(metrics)==1,'native tables')
 if plus:
     ids = [row[0] for row in struct.iter_unpack('>HHBB',code[0x105d10:0x108e90])]
     check(ids == sorted(set(ids)) and len(ids) == 2112,'binary search ordering')
