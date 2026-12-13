@@ -57,7 +57,40 @@ def hint(font, keyboard):
     return bytes((v & 240) | (a >> 4) for v,a in zip(mask.tobytes(),edge.tobytes()))
 
 
+FOREST_NAME = 'بیشه بی خزان'
+# US Rev 2, English locale. The two map layers use different texture formats.
+FOREST_TILES = {
+    16: [('map_point.KokiriForest', 0x5800, 128, 16, 'ia4'),
+         ('map_position.KokiriForest', 0x16400, 80, 32, 'ia8')],
+    910: [('place_title.g_pn_31', 0xd80, 144, 24, 'ia8')],
+}
+
+
+def forest_labels(index, data, ref):
+    from ootfa.ui_textures_v2 import render_label, pack_texture
+    font = ref / 'assets/fonts/Vazirmatn-Regular.ttf'
+    out = bytearray(data)
+    for key, start, w, h, fmt in FOREST_TILES[index]:
+        def render(text):
+            tiles, metrics = render_label({'id': key, 'target': text},
+                                          [dict(width=w, height=h, format=fmt)], font)
+            x, y, r, b = metrics['raster_ink_bbox']
+            if not (0 < x < r < w and 0 < y < b < h):
+                raise ValueError(f'Label exceeds {key}')
+            return pack_texture(tiles[0], fmt)
+
+        original = render('جنگل کوکیری')
+        updated = render(FOREST_NAME)
+        end = start + len(original)
+        if data[start:end] != original or len(updated) != len(original) or updated == original:
+            raise ValueError(f'Unexpected alpha3 label at {key}')
+        out[start:end] = updated
+    return bytes(out)
+
+
 def ui(index, data, ref):
+    if index in FOREST_TILES:
+        return forest_labels(index, data, ref)
     if index not in (14,939):
         return data
     font = font_path(ref)
