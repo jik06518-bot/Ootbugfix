@@ -35,7 +35,15 @@ for w, h, fmt, idx, offset in [(128,16,'ia4',16,0x5800), (80,32,'ia8',16,0x16400
     for old, label in enumerate(['بیشه بی خزان', 'جنگل کوکیری']):
         images, _ = render_label(dict(id='check',target=label),[dict(width=w,height=h,format=fmt)],
                                  ref/'assets/fonts/Vazirmatn-Regular.ttf')
-        tiles[pack_texture(images[0],fmt)] = [] if old else [(idx,offset)]
+        raw = pack_texture(images[0],fmt)
+        if w == 80:
+            # Independent per-pixel check of the map's IA8 outline.
+            tiles[raw] = []
+            def pixel(x, y):
+                return raw[y*w+x] & 15 if 0 <= x < w and 0 <= y < h else 0
+            raw = bytes((pixel(x,y) << 4) | max(pixel(x+i,y+j) for i in (-1,0,1) for j in (-1,0,1))
+                        for y in range(h) for x in range(w))
+        tiles[raw] = [] if old else [(idx,offset)]
 
 rom = Path('private/ootfa-us12-plus.z64').read_bytes()
 found = {t: [] for t in tiles}

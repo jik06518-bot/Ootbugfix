@@ -88,9 +88,25 @@ def forest_labels(index, data, ref):
     return bytes(out)
 
 
+def map_contrast(data):
+    # 22 English position labels. The RDP interpolates between cyan and black
+    # using IA8 intensity. Extend only coverage for a one-pixel dark outline.
+    start, size = 0x13c00, 80 * 32
+    if len(data) != start + 22 * size:
+        raise ValueError('Unexpected map labels')
+    out = bytearray(data)
+    for off in range(start, len(data), size):
+        tile = data[off:off+size]
+        alpha = Image.frombytes('L', (80,32), bytes(v & 15 for v in tile))
+        outline = alpha.filter(ImageFilter.MaxFilter(3)).tobytes()
+        out[off:off+size] = bytes(((v & 15) << 4) | a for v,a in zip(tile, outline))
+    return bytes(out)
+
+
 def ui(index, data, ref):
     if index in FOREST_TILES:
-        return forest_labels(index, data, ref)
+        localized = forest_labels(index, data, ref)
+        return map_contrast(localized) if index == 16 else localized
     if index not in (14,939):
         return data
     font = font_path(ref)
