@@ -7,7 +7,7 @@ import sys
 from plus_assets import generate
 
 ROOT = Path(__file__).resolve().parent / 'enhancements'
-PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast')]
+PATCHES = [ROOT / (p + '.patch') for p in ('fixes', 'controls', 'renderer', 'contrast', 'comfort')]
 
 
 def apply(tree, ref):

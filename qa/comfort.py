@@ -1,0 +1,20 @@
+"""Test the compiled-in changes using minimal host shims, without a ROM or save."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+tree = Path(sys.argv[1]) / 'src'
+player = (tree / 'overlays/actors/ovl_player_actor/z_player.c').read_text()
+health = (tree / 'code/z_lifemeter.c').read_text()
+hud = (tree / 'code/z_parameter.c').read_text()
+wallet = hud[hud.index('if (gSaveContext.rupeeAccumulator != 0)'):hud.index('switch (interfaceCtx->unk_1EC)')]
+boots = player[player.index('static void Ootfa_QuickBoots'):player.index('void Player_Update(Actor* thisx, PlayState* play) {')]
+heart = health[health.index('void Health_UpdateBeatingHeart('):health.index('u32 Health_IsCritical(')]
+code = Path(__file__).with_suffix('.c').read_text().replace('/* INSERT */', '\n'.join((
+    'static void count(void) {', wallet, '}', boots, heart)))
+with tempfile.TemporaryDirectory() as d:
+    exe = Path(d) / 'comfort'
+    subprocess.run(['cc', '-xc', '-std=c99', '-O2', '-fsanitize=undefined,bounds', '-fno-sanitize-recover=all',
+                    '-', '-o',exe], input=code, text=True, check=True)
+    subprocess.run([exe], check=True)

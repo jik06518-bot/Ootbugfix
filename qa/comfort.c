@@ -1,0 +1,110 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <assert.h>
+
+typedef int32_t s32;
+typedef uint32_t u32;
+typedef uint16_t u16;
+typedef struct { int beatingHeartOscillator, beatingHeartOscillatorDirection; } InterfaceContext;
+typedef struct { struct { int bgCheckFlags; } actor; int actionFunc, textboxBtnCooldownTimer, stateFlags1, stateFlags2, currentBoots; } Player;
+typedef struct { struct { u16 button; } cur, press; } Input;
+typedef struct { int pauseCtx, transitionTrigger, transitionMode; struct { int msgMode; } msgCtx; InterfaceContext interfaceCtx; } PlayState;
+static struct { int16_t rupeeAccumulator; struct { struct { struct { int16_t rupees; } playerData; } info; } save; } gSaveContext;
+static int capacity, owned, equipped, changes, adult, cs, cutscene, testCritical, alerts, sOotfaAlertSkip;
+static Player link;
+#define CUR_CAPACITY(x) capacity
+#define PRINTF(...) ((void)0)
+#define SFX_PLAY_CENTERED(x) ((void)0)
+#define Sfx_PlaySfxCentered(x) (++alerts)
+#define Health_IsCritical() testCritical
+#define GET_PLAYER(p) (&link)
+#define LINK_IS_ADULT adult
+#define Player_InCsMode(p) cs
+#define Play_InCsMode(p) cutscene
+#define IS_PAUSED(p) (*(p))
+#define CHECK_OWNED_EQUIP(t,b) (owned & (1 << (b)))
+#define CUR_EQUIP_VALUE(t) equipped
+#define BOOTS_EQUIP_TO_PLAYER(b) ((b)-1)
+#define Inventory_ChangeEquipment(t,b) (equipped=(b))
+#define Player_SetBootData(p,l) (++changes)
+enum { MSGMODE_NONE=0, TRANS_TRIGGER_OFF=0, TRANS_MODE_OFF=0, Player_Action_Idle=0,
+       BGCHECKFLAG_GROUND=1, BTN_DLEFT=2, BTN_DRIGHT=1,
+       PLAYER_STATE1_CARRYING_ACTOR=1, PLAYER_STATE1_TALKING=2,
+       PLAYER_STATE2_USING_OCARINA=1, PLAYER_STATE2_CRAWLING=2,
+       EQUIP_VALUE_BOOTS_KOKIRI=1, EQUIP_VALUE_BOOTS_IRON=2, EQUIP_VALUE_BOOTS_HOVER=3 };
+
+/* INSERT */
+
+static void check_wallet(int start, int delta) {
+    int target = start + delta, frames = 0;
+    if (target > capacity) target = capacity;
+    if (target < 0) target = 0;
+    gSaveContext.save.info.playerData.rupees = start;
+    gSaveContext.rupeeAccumulator = delta;
+    while (gSaveContext.rupeeAccumulator) {
+        count();
+        assert(++frames < 64);
+        int n = gSaveContext.save.info.playerData.rupees;
+        assert(n >= 0 && n <= capacity);
+    }
+    assert(gSaveContext.save.info.playerData.rupees == target);
+}
+
+static void check_boots(void) {
+    PlayState p = {0};
+    Input i = {{BTN_DLEFT},{BTN_DLEFT}};
+    link.actor.bgCheckFlags = 1;
+    owned = 7; equipped = 1; adult = 1;
+    int *blocked[] = {&cs, &cutscene, &p.pauseCtx, &p.msgCtx.msgMode, &p.transitionTrigger, &p.transitionMode,
+                      &link.actionFunc, &link.stateFlags1, &link.stateFlags2, &link.textboxBtnCooldownTimer};
+    for (unsigned j=0; j<sizeof(blocked)/sizeof(*blocked); ++j) {
+        *blocked[j] = 1;
+        Ootfa_QuickBoots(&link, &p, &i);
+        *blocked[j] = 0;
+    }
+    adult = 0; Ootfa_QuickBoots(&link, &p, &i);
+    adult = 1; link.actor.bgCheckFlags = 0; Ootfa_QuickBoots(&link, &p, &i);
+    link.actor.bgCheckFlags = 1;
+    for (owned=1; owned<8; owned+=2) {
+        for (int dir=0; dir<4; ++dir) {
+            for (int cur=0; cur<8; ++cur) {
+                i.press.button = dir; i.cur.button = cur;
+                int dest = dir==BTN_DLEFT ? 2 : 3;
+                int ok = (dir==BTN_DLEFT || dir==BTN_DRIGHT) && cur==dir && (owned & (1 << (dest-1)));
+                Ootfa_QuickBoots(&link, &p, &i);
+                assert(changes==ok && equipped==(ok?dest:1) && link.currentBoots==equipped-1);
+                Ootfa_QuickBoots(&link, &p, &i);
+                assert(changes==2*ok && equipped==1 && link.currentBoots==0);
+                changes = 0;
+            }
+        }
+    }
+}
+
+static void check_alarms(void) {
+    PlayState p = {0};
+    testCritical = 1;
+    for (int i=0; i<10; ++i) {
+        for (int f=0; f<20; ++f) Health_UpdateBeatingHeart(&p);
+        assert(alerts==1+i/3);
+    }
+    testCritical = 0; Health_UpdateBeatingHeart(&p);
+    testCritical = 1; p.pauseCtx = 1;
+    for (int f=0; f<20; ++f) Health_UpdateBeatingHeart(&p);
+    assert(alerts==4);
+    p.pauseCtx = 0;
+    for (int f=0; f<20; ++f) Health_UpdateBeatingHeart(&p);
+    assert(alerts==5);
+}
+
+int main(void) {
+    int limits[] = {99,200,500};
+    for (int c=0; c<3; ++c) {
+        capacity = limits[c];
+        for (int n=0; n<=capacity; ++n)
+            for (int delta=-510; delta<=510; ++delta) check_wallet(n,delta);
+    }
+    check_boots();
+    check_alarms();
+    puts("Wallet limits, conditional boots, alert cadence and reset OK");
+}

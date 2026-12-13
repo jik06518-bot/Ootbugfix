@@ -1,0 +1,108 @@
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -4157,4 +4157,7 @@
+                 case PAUSE_MAIN_STATE_SWITCHING_PAGE:
+                     KaleidoScope_UpdatePageSwitch(play, &play->state.input[0]);
++                    if (!R_PAUSE_PAGE_SWITCH_FRAME_ADVANCE_ON && pauseCtx->mainState == PAUSE_MAIN_STATE_SWITCHING_PAGE) {
++                        KaleidoScope_UpdatePageSwitch(play, &play->state.input[0]);
++                    }
+                     break;
+ 
+--- a/src/code/z_lifemeter.c
++++ b/src/code/z_lifemeter.c
+@@ -122,6 +122,10 @@
+ s16 sHeartsDDEnv[2][3];
+ 
++static u8 sOotfaAlertSkip;
++
+ void Health_InitMeter(PlayState* play) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
++
++    sOotfaAlertSkip = 0;
+ 
+     interfaceCtx->unk_228 = 0x140;
+@@ -511,4 +515,9 @@
+ void Health_UpdateBeatingHeart(PlayState* play) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
++    u32 critical = Health_IsCritical();
++
++    if (!critical) {
++        sOotfaAlertSkip = 0;
++    }
+ 
+     if (interfaceCtx->beatingHeartOscillatorDirection != 0) {
+@@ -517,6 +526,11 @@
+             interfaceCtx->beatingHeartOscillator = 0;
+             interfaceCtx->beatingHeartOscillatorDirection = 0;
+-            if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && Health_IsCritical() && !Play_InCsMode(play)) {
+-                Sfx_PlaySfxCentered(NA_SE_SY_HITPOINT_ALARM);
++            if (!Player_InCsMode(play) && !IS_PAUSED(&play->pauseCtx) && critical && !Play_InCsMode(play)) {
++                if (sOotfaAlertSkip == 0) {
++                    Sfx_PlaySfxCentered(NA_SE_SY_HITPOINT_ALARM);
++                    sOotfaAlertSkip = 2;
++                } else {
++                    sOotfaAlertSkip--;
++                }
+             }
+         }
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -4222,6 +4222,9 @@
+         if (gSaveContext.rupeeAccumulator > 0) {
+             if (gSaveContext.save.info.playerData.rupees < CUR_CAPACITY(UPG_WALLET)) {
+-                gSaveContext.rupeeAccumulator--;
+-                gSaveContext.save.info.playerData.rupees++;
++                s32 count = (gSaveContext.rupeeAccumulator >= 10 &&
++                             CUR_CAPACITY(UPG_WALLET) - gSaveContext.save.info.playerData.rupees >= 10) ? 10 : 1;
++
++                gSaveContext.rupeeAccumulator -= count;
++                gSaveContext.save.info.playerData.rupees += count;
+                 SFX_PLAY_CENTERED(NA_SE_SY_RUPY_COUNT);
+             } else {
+@@ -4231,5 +4234,5 @@
+             }
+         } else if (gSaveContext.save.info.playerData.rupees != 0) {
+-            if (gSaveContext.rupeeAccumulator <= -50) {
++            if (gSaveContext.rupeeAccumulator <= -10) {
+                 gSaveContext.rupeeAccumulator += 10;
+                 gSaveContext.save.info.playerData.rupees -= 10;
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -12114,4 +12114,31 @@
+ #endif
+ 
++// Only accept a fresh, unmodified horizontal press during normal grounded idle.
++static void Ootfa_QuickBoots(Player* this, PlayState* play, Input* input) {
++    s32 boots;
++    u16 pressed = input->press.button;
++
++    if ((pressed != BTN_DLEFT && pressed != BTN_DRIGHT) || input->cur.button != pressed ||
++        this != GET_PLAYER(play) || !LINK_IS_ADULT || this->actionFunc != Player_Action_Idle ||
++        !(this->actor.bgCheckFlags & BGCHECKFLAG_GROUND) || IS_PAUSED(&play->pauseCtx) ||
++        play->msgCtx.msgMode != MSGMODE_NONE || this->textboxBtnCooldownTimer != 0 ||
++        play->transitionTrigger != TRANS_TRIGGER_OFF || play->transitionMode != TRANS_MODE_OFF ||
++        (this->stateFlags1 & (PLAYER_STATE1_CARRYING_ACTOR | PLAYER_STATE1_TALKING)) ||
++        (this->stateFlags2 & (PLAYER_STATE2_USING_OCARINA | PLAYER_STATE2_CRAWLING)) ||
++        Player_InCsMode(play) || Play_InCsMode(play)) {
++        return;
++    }
++    boots = pressed == BTN_DLEFT ? EQUIP_VALUE_BOOTS_IRON : EQUIP_VALUE_BOOTS_HOVER;
++    if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == boots) {
++        boots = EQUIP_VALUE_BOOTS_KOKIRI;
++    }
++    if (CHECK_OWNED_EQUIP(EQUIP_TYPE_BOOTS, boots - 1)) {
++        Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, boots);
++        this->currentBoots = BOOTS_EQUIP_TO_PLAYER(boots);
++        Player_SetBootData(play, this);
++        SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
++    }
++}
++
+ void Player_Update(Actor* thisx, PlayState* play) {
+     Player* this = (Player*)thisx;
+@@ -12168,4 +12195,5 @@
+     }
+ 
++    Ootfa_QuickBoots(this, play, &input);
+     Player_UpdateCommon(this, play, &input);
+ 
