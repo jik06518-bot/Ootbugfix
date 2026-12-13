@@ -38,7 +38,7 @@ def inspect(path):
     data = normalize(path.read_bytes())
     digest = hashlib.md5(data).hexdigest()
     print("MD5", digest, "SHA256", hashlib.sha256(data).hexdigest())
-    if data[0x3B:0x40] != b"CZLE\x02" or digest not in NTSC12:
+    if hashlib.sha256(data).hexdigest() != "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d" or data[0x3B:0x40] != b"CZLE\x02" or digest not in NTSC12:
         raise ValueError("Expected clean USA NTSC 1.2")
     for index, name in [(20, "font"), (22, "English"), (27, "code")]:
         print(name, "VROM and physical ranges", *segment(data, index))
