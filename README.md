@@ -59,3 +59,11 @@ python3 inspect_rom.py "private/game.z64"
 - [zeldaret/oot](https://github.com/zeldaret/oot/tree/main/baseroms/ntsc-1.2) برای جدول DMA، نقشهٔ بخش‌ها و مقایسهٔ رفتار نسخه‌ها. هش‌های معتبر در README اصلی آمده‌اند.
 - [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright) برای مطالعهٔ رفع باگ و گزینه‌های بهبود کیفیت بازی در پورت رایانه‌ای. تغییرات آن به تطبیق با سخت‌افزار N64 نیاز دارند.
 - [OoT Randomizer](https://github.com/OoTRandomizer/OoT-Randomizer) برای مطالعهٔ روش تغییر پیام‌ها، پچ ROM و آزمون منطق رویدادها. پیش از استفاده، سازگاری نسخه و مجوز را بررسی کنید.
+- [HackerOoT](https://github.com/HackerN64/HackerOoT/blob/5fac42fa11278810ce9ca5b85d5d40b4136b5f57/include/config/config_graphics.h) برای بررسی بهبود انتقال بین انیمیشن‌ها و لبه‌های تصویر هنگام توقف بازی. تنظیمات حافظهٔ پیش‌فرض به Expansion Pak وابسته است.
+- [Patcher64+](https://github.com/Admentus64/Patcher64Plus-Tool/tree/848109a4ffe727acfaf00f617507a4b3379c3841/Files/Games/Ocarina%20of%20Time/Decompressed/Optional) برای بررسی مشکل توقف بازی در Dodongo با Bombchu و اصلاح نمایش عریض Redux. پچ‌های آمادهٔ آن را مستقیم روی خروجی فارسی اعمال نکنید.
+
+## آزمون انتشار
+
+- با Flips نسخهٔ ۱٫۲ دقیقاً بازسازی شد و ورودی ۱٫۰ رد شد. CRC، داده‌های دیالوگ، فونت نام، جدول‌های رندر و ۶۶ بخش رابط با مرجع مقایسه شدند.
+- در Linux با Mupen64Plus 2.6 و Rice، عنوان، انتخاب فایل، صفحه‌کلید فارسی، ساخت فایل و متن ابتدایی بازی تا فریم ۵۵۰۰ مشاهده شد. راهنمای دکمه‌های A و B مانند مرجع انگلیسی است.
+- پایان بازی، بارگذاری دوبارهٔ ذخیره، سخت‌افزار N64، Android و Windows آزمایش نشده‌اند.
