@@ -1,0 +1,140 @@
+--- a/src/code/ootfa_v9_runtime.inc
++++ b/src/code/ootfa_v9_runtime.inc
+@@ -35,4 +35,6 @@
+ static OotfaV6Position sOotfaV6Positions[OOTFA_V6_DECODED];
+ static OotfaV6Run sOotfaV6Runs[OOTFA_V6_RUNS];
++static s32 sOotfaRunLimit;
++#include "ootfa_digits.inc"
+ static s16 sOotfaV6PendingRun;
+ static s16 sOotfaV6NameStart;
+@@ -63,9 +65,12 @@
+ 
+ static s32 OotfaV6_FindBoundMessage(u16 textId) {
+-    s32 i;
+-    for (i = 0; i < (s32)ARRAY_COUNT(sOotfaV6Messages); i++) {
+-        if (sOotfaV6Messages[i].textId == textId) {
+-            return i;
+-        }
++    // Strict ID order is verified before packaging.
++    s32 lo = 0, hi = ARRAY_COUNT(sOotfaV6Messages);
++    while (lo < hi) {
++        s32 mid = (lo + hi) / 2;
++        u16 id = sOotfaV6Messages[mid].textId;
++        if (id == textId) return mid;
++        if (id < textId) lo = mid + 1;
++        else hi = mid;
+     }
+     return -1;
+@@ -82,5 +87,6 @@
+ static void OotfaV6_LoadRaw(PlayState* play, uintptr_t address, u32 length) {
+     Font* font = &play->msgCtx.font;
+-    s32 selected = OotfaV6_IsBoundMessage(play) ? OotfaV6_FindBoundMessage(play->msgCtx.textId) : -1;
++    s32 selected = gSaveContext.language == LANGUAGE_ENG && !sTextIsCredits
++                       ? OotfaV6_FindBoundMessage(play->msgCtx.textId) : -1;
+     u32 expected;
+ 
+@@ -130,4 +136,5 @@
+     s32 j;
+ 
++    sOotfaRunLimit = 0;
+     sOotfaV6Active = false;
+     sOotfaV6DecodeError = false;
+@@ -148,42 +155,39 @@
+         return;
+     }
+-    for (i = 0; i < (s32)ARRAY_COUNT(sOotfaV6Messages); i++) {
+-        if (sOotfaV6Messages[i].textId == play->msgCtx.textId) {
+-            sOotfaV6Active = true;
+-            sOotfaV6RawLength = sOotfaV6Messages[i].rawLength;
+-            sOotfaV6Compact = sOotfaV6Messages[i].compact;
+-            sOotfaV6IconOffset = sOotfaV6Messages[i].iconOffset;
+-            sOotfaV6OcarinaHeader = play->msgCtx.textId >= 0x086D && play->msgCtx.textId <= 0x087C &&
+-                                     play->msgCtx.textBoxType == 3 && sOotfaV6Compact == 1;
+-            if (sOotfaV6Compact > 2 || sOotfaV6IconOffset > 2 ||
+-                (!sOotfaV6Compact && sOotfaV6IconOffset != 0)) {
++    i = OotfaV6_FindBoundMessage(play->msgCtx.textId);
++    if (i < 0) return;
++    sOotfaV6Active = true;
++    sOotfaV6RawLength = sOotfaV6Messages[i].rawLength;
++    sOotfaV6Compact = sOotfaV6Messages[i].compact;
++    sOotfaV6IconOffset = sOotfaV6Messages[i].iconOffset;
++    sOotfaV6OcarinaHeader = play->msgCtx.textId >= 0x086D && play->msgCtx.textId <= 0x087C &&
++                             play->msgCtx.textBoxType == 3 && sOotfaV6Compact == 1;
++    if (sOotfaV6Compact > 2 || sOotfaV6IconOffset > 2 ||
++        (!sOotfaV6Compact && sOotfaV6IconOffset != 0)) {
++        sOotfaV6DecodeError = true;
++        return;
++    }
++    for (j = 0; j < (s32)ARRAY_COUNT(sOotfaV6Choices); j++) {
++        if (sOotfaV6Choices[j].textId == play->msgCtx.textId &&
++            sOotfaV6Choices[j].rawStart == play->msgCtx.msgBufPos) {
++            s32 row;
++            u8 count = sOotfaV6Choices[j].count;
++
++            if (sOotfaV6ChoiceCount != 0 || !sOotfaV6Compact || (count != 2 && count != 3) ||
++                sOotfaV6Choices[j].x + 12 > 240) {
+                 sOotfaV6DecodeError = true;
+                 return;
+             }
+-            for (j = 0; j < (s32)ARRAY_COUNT(sOotfaV6Choices); j++) {
+-                if (sOotfaV6Choices[j].textId == play->msgCtx.textId &&
+-                    sOotfaV6Choices[j].rawStart == play->msgCtx.msgBufPos) {
+-                    s32 row;
+-                    u8 count = sOotfaV6Choices[j].count;
+-
+-                    if (sOotfaV6ChoiceCount != 0 || !sOotfaV6Compact || (count != 2 && count != 3) ||
+-                        sOotfaV6Choices[j].x + 12 > 240) {
+-                        sOotfaV6DecodeError = true;
+-                        return;
+-                    }
+-                    for (row = 0; row < count; row++) {
+-                        u8 y = sOotfaV6Choices[j].y[row];
+-                        if (y + 12 > OotfaV6_Height() ||
+-                            (row > 0 && y < sOotfaV6ChoiceY[row - 1] + 13)) {
+-                            sOotfaV6DecodeError = true;
+-                            return;
+-                        }
+-                        sOotfaV6ChoiceY[row] = y;
+-                    }
+-                    sOotfaV6ChoiceCount = count;
+-                    sOotfaV6ChoiceX = sOotfaV6Choices[j].x;
++            for (row = 0; row < count; row++) {
++                u8 y = sOotfaV6Choices[j].y[row];
++                if (y + 12 > OotfaV6_Height() ||
++                    (row > 0 && y < sOotfaV6ChoiceY[row - 1] + 13)) {
++                    sOotfaV6DecodeError = true;
++                    return;
+                 }
++                sOotfaV6ChoiceY[row] = y;
+             }
+-            return;
++            sOotfaV6ChoiceCount = count;
++            sOotfaV6ChoiceX = sOotfaV6Choices[j].x;
+         }
+     }
+@@ -408,4 +412,6 @@
+             return -1;
+         }
++        /* A sparse run layout still needs every slot through the last anchor. */
++        if (run >= sOotfaRunLimit) sOotfaRunLimit = run + 1;
+         sOotfaV6Runs[run].present = true;
+         sOotfaV6Runs[run].x = raw[pos + 3];
+@@ -520,5 +526,5 @@
+     s16 shifted = x;
+ 
+-    for (i = 0; i < OOTFA_V6_RUNS; i++) {
++    for (i = 0; i < sOotfaRunLimit; i++) {
+         if (sOotfaV6Runs[i].present && sOotfaV6Runs[i].y == y &&
+             (sOotfaV6Runs[i].x > x || i == ownRun)) {
+@@ -657,4 +663,11 @@
+         }
+         bounds = sOotfaV6NameInk[msgCtx->msgBufDecoded[pos] - ' '];
++        // Keep the original advance, endpoints, direction and cache accounting.
++        if (OotfaV6_IsNumber(run->opcode)) {
++            s32 digit = msgCtx->msgBufDecoded[pos] - '0';
++            if (digit >= 0 && digit < 10) {
++                texture = (u8*)sOotfaDigits + digit * FONT_CHAR_TEX_SIZE;
++            }
++        }
+     } else {
+         sOotfaV6DecodeError = true;

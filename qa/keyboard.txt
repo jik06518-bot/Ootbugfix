@@ -1,0 +1,18 @@
+# Mupen64Plus input ABI on little-endian Linux. Start, select, enter a letter.
+600 610 0010 0 0
+900 910 0080 0 0
+1100 1110 0080 0 0
+# Right wraps to column zero, down twice must skip the empty cell.
+1190 1197 0001 0 0
+1260 1267 0004 0 0
+1330 1337 0004 0 0
+1400 1407 0004 0 0
+1470 1477 0004 0 0
+1550 1557 0008 0 0
+# Toggle to Latin and back, finish, open the new file.
+1650 1657 1000 0 0
+1760 1767 1000 0 0
+1880 1890 0010 0 0
+2000 2010 0080 0 0
+2320 2330 0080 0 0
+2540 2550 0080 0 0
