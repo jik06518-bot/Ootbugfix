@@ -1,0 +1,7 @@
+private/
+*.z64
+*.v64
+*.n64
+*.rom
+*.zip
+__pycache__/
