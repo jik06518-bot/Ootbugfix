@@ -1,0 +1,92 @@
+--- a/src/overlays/actors/ovl_En_Dodongo/z_en_dodongo.c
++++ b/src/overlays/actors/ovl_En_Dodongo/z_en_dodongo.c
+@@ -482,7 +482,4 @@
+         this->actor.parent->world.pos = this->mouthPos;
+         ((EnBombf*)this->actor.parent)->timer++;
+-        //! @bug An explosive can also be a bombchu, not always a bomb, which leads to a serious bug. ->timer (0x1F8) is
+-        //! outside the bounds of the bombchu actor, and the memory it writes to happens to be one of the pointers in
+-        //! the next arena node. When this value is written to, massive memory corruption occurs.
+     }
+ 
+@@ -967,5 +964,7 @@
+ 
+     while (actor != NULL) {
+-        if ((actor->params != 0) || (actor->parent != NULL)) {
++        // The eating animation only knows the timers of these two actor types.
++        if ((actor->id != ACTOR_EN_BOM && actor->id != ACTOR_EN_BOMBF) ||
++            actor->params != 0 || actor->parent != NULL || actor->update == NULL) {
+             actor = actor->next;
+             continue;
+--- a/src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.c
++++ b/src/overlays/actors/ovl_En_Bom_Chu/z_en_bom_chu.c
+@@ -248,6 +248,8 @@
+ 
+         this->actor.speed = 8.0f;
+-        //! @bug there is no NULL check on the floor poly.  If the player is out of bounds the floor poly will be NULL
+-        //! and will cause a crash inside this function.
++        if (this->actor.floorPoly == NULL) {
++            Actor_Kill(&this->actor);
++            return;
++        }
+         EnBomChu_UpdateFloorPoly(this, this->actor.floorPoly, play);
+         this->actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED; // make chu targetable
+--- a/src/code/z_player_lib.c
++++ b/src/code/z_player_lib.c
+@@ -1705,10 +1705,7 @@
+             Player_UpdateMeleeWeaponInfo(play, this, tipPositions);
+         } else if ((*dList != NULL) && (this->leftHandType == PLAYER_MODELTYPE_LH_BOTTLE)) {
+-            //! @bug When Player is actively using shield, the `itemAction` value will be set to -1.
+-            //! If shield is used at the same time a bottle is in hand, `Player_ActionToBottle` will
+-            //! return -1, which results in an out of bounds access behind the `sBottleColors` array.
+-            //! A value of -1 happens to access `gLinkChildBottleDL` (0x06018478). The last 3 bytes of
+-            //! this pointer are read as a color, which results in a dark teal color used for the bottle.
+-            Color_RGB8* bottleColor = &sBottleColors[Player_ActionToBottle(this, this->itemAction)];
++            // The active action may be -1 while the held item is still a bottle.
++            s32 bottle = Player_GetBottleHeld(this);
++            Color_RGB8* bottleColor = &sBottleColors[(u32)bottle < ARRAY_COUNTU(sBottleColors) ? bottle : 0];
+ 
+             OPEN_DISPS(play->state.gfxCtx, "../z_player_lib.c", 2710);
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -3736,6 +3736,5 @@
+             pauseCtx->promptPitch = -314.0f;
+ 
+-            //! @bug messed up alignment, should match `ALIGN64`
+-            pauseCtx->playerSegment = (void*)(((uintptr_t)play->objectCtx.spaceStart + 0x30) & ~0x3F);
++            pauseCtx->playerSegment = (void*)ALIGN64((uintptr_t)play->objectCtx.spaceStart);
+ 
+             size1 = Player_InitPauseDrawData(play, pauseCtx->playerSegment, &pauseCtx->playerSkelAnime);
+@@ -4390,6 +4389,5 @@
+             Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+ 
+-            //! @bug messed up alignment, should match `ALIGN64`
+-            pauseCtx->iconItemSegment = (void*)(((uintptr_t)play->objectCtx.spaceStart + 0x30) & ~0x3F);
++            pauseCtx->iconItemSegment = (void*)ALIGN64((uintptr_t)play->objectCtx.spaceStart);
+             size0 = (uintptr_t)_icon_item_staticSegmentRomEnd - (uintptr_t)_icon_item_staticSegmentRomStart;
+             PRINTF("icon_item size0=%x\n", size0);
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -738,8 +738,5 @@
+                 bzero(&gSaveContext.save.linkAge, sizeof(s32));
+                 bzero(&gSaveContext.save.cutsceneIndex, sizeof(s32));
+-                //! @bug gSaveContext.save.dayTime is a u16 but is cleared as a 32-bit value. This is harmless as-is
+-                //! since it is followed by nightFlag which is also reset here, but can become an issue if the save
+-                //! layout is changed.
+-                bzero(&gSaveContext.save.dayTime, sizeof(s32));
++                bzero(&gSaveContext.save.dayTime, sizeof(gSaveContext.save.dayTime));
+                 bzero(&gSaveContext.save.nightFlag, sizeof(s32));
+                 bzero(&gSaveContext.save.totalDays, sizeof(s32));
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -4525,9 +4525,6 @@
+                 }
+                 if (msgCtx->ocarinaAction != OCARINA_ACTION_CHECK_NOWARP_DONE) {
+-                    if (sLastPlayedSong == OCARINA_SONG_SARIAS) {
+-                        //! @bug The last played song is not unset often, and if something interrupts the message system
+-                        //       before it reaches this point after playing Saria's song, the song will be "stored".
+-                        //       Later, if the ocarina has not been played and another textbox is closed, this handling
+-                        //       for Saria's song will be carried out.
++                    if (sLastPlayedSong == OCARINA_SONG_SARIAS && player->naviActor != NULL &&
++                        msgCtx->ocarinaAction != 0xFFFF) {
+                         player->naviTextId = -0xE0;
+                         player->naviActor->flags |= ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED;
