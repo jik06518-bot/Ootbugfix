@@ -71,8 +71,8 @@ def ui(index, data, ref):
     # Top rows consist of 80 x 32 IA8 tiles, in column order. Reuse an
     # unlettered patch of the stone band without touching the edge or cursor.
     donor = data[0x8c80:0x9680]
-    for base,count,label in [(0x8280,1,'تجهیزات'), (0x8c80,3,'انتخاب آیتم'),
-                             (0xaa80,1,'نقشه'), (0xb480,3,'وضعیت مأموریت')]:
+    for base,count,label in [(0x8280,1,'تجهیزات'), (0x8c80,3,'انتخاب وسیله'),
+                             (0xaa80,1,'نقشه'), (0xb480,3,'وضعیت ماجراجویی')]:
         width = 80 * count
         span = 40 if count == 1 else 55
         mask = Image.new('L',(width,20))
@@ -81,10 +81,10 @@ def ui(index, data, ref):
             for y in range(2,20):
                 pos = base + (x//80)*2560 + y*80 + x%80
                 sample = donor[80*y + 25 + abs((x%70)-35)] >> 4
-                light = max(10,sample)
+                light = 11 + sample // 4
                 if y < 19:
                     light += (15-light)*mask.getpixel((x,y+1))//255
-                level = light * (255-mask.getpixel((x,y))) // 255
+                level = light * (255-min(255,mask.getpixel((x,y))*5//4)) // 255
                 out[pos] = (level << 4) | (data[pos] & 15)
     if len(out) != len(data):
         raise ValueError('UI segment size changed')

@@ -1,0 +1,16 @@
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -2613,4 +2613,13 @@
+             vtx[bufI + 1].v.cn[2] = vtx[bufI + 3].v.cn[2] = sPageBgColorBlue[vtxPage][j + 1];
+ 
++            // Brighten the top edge of the title strip. Preserve the page tint below it.
++            if (i == 0 && vtxPage != VTX_PAGE_PROMPT) {
++                s32 channel;
++                for (channel = 0; channel < 3; channel++) {
++                    vtx[bufI].v.cn[channel] = 192 + vtx[bufI].v.cn[channel] / 4;
++                    vtx[bufI + 1].v.cn[channel] = 192 + vtx[bufI + 1].v.cn[channel] / 4;
++                }
++            }
++
+             vtx[bufI + 0].v.cn[3] = vtx[bufI + 2].v.cn[3] = vtx[bufI + 1].v.cn[3] = vtx[bufI + 3].v.cn[3] =
+                 pauseCtx->alpha;
