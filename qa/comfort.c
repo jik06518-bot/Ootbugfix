@@ -5,6 +5,7 @@
 typedef int32_t s32;
 typedef uint32_t u32;
 typedef uint16_t u16;
+typedef uint8_t u8;
 typedef struct { int beatingHeartOscillator, beatingHeartOscillatorDirection; } InterfaceContext;
 typedef struct { struct { int bgCheckFlags; } actor; int actionFunc, textboxBtnCooldownTimer, stateFlags1, stateFlags2, currentBoots; } Player;
 typedef struct { struct { u16 button; } cur, press; } Input;
@@ -95,6 +96,23 @@ static void check_alarms(void) {
     p.pauseCtx = 0;
     for (int f=0; f<20; ++f) Health_UpdateBeatingHeart(&p);
     assert(alerts==5);
+    gOotfaOptions = FA_ALARM_OFF;
+    for (int f=0; f<100; ++f) Health_UpdateBeatingHeart(&p);
+    assert(alerts==5);
+    gOotfaOptions = FA_ALARM_NORMAL;
+    for (int f=0; f<100; ++f) Health_UpdateBeatingHeart(&p);
+    assert(alerts==10);
+    u8 header[16] = {0};
+    assert(Ootfa_LoadOptions(header)==FA_DEFAULT);
+    for (unsigned flags=0; flags<0x4000; ++flags) {
+        if ((flags & FA_ALARM_MASK)==FA_ALARM_MASK) continue;
+        gOotfaOptions=flags;
+        Ootfa_SaveOptions(header);
+        assert(Ootfa_LoadOptions(header)==flags);
+        for (int j=0; j<12; ++j) assert(header[j]==0);
+        header[13]^=1;
+        assert(Ootfa_LoadOptions(header)==FA_DEFAULT);
+    }
 }
 
 int main(void) {

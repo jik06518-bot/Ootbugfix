@@ -11,8 +11,9 @@ hud = (tree / 'code/z_parameter.c').read_text()
 wallet = hud[hud.index('if (gSaveContext.rupeeAccumulator != 0)'):hud.index('switch (interfaceCtx->unk_1EC)')]
 boots = player[player.index('static void Ootfa_QuickBoots'):player.index('void Player_Update(Actor* thisx, PlayState* play) {')]
 heart = health[health.index('void Health_UpdateBeatingHeart('):health.index('u32 Health_IsCritical(')]
+prefs = (tree.parent/'include/ootfa_settings.h').read_text().replace('#include "ultra64.h"', '')
 code = Path(__file__).with_suffix('.c').read_text().replace('/* INSERT */', '\n'.join((
-    'static void count(void) {', wallet, '}', boots, heart)))
+    prefs, (tree/'code/ootfa_preferences.inc').read_text(), 'static void count(void) {', wallet, '}', boots, heart)))
 with tempfile.TemporaryDirectory() as d:
     exe = Path(d) / 'comfort'
     subprocess.run(['cc', '-xc', '-std=c99', '-O2', '-fsanitize=undefined,bounds', '-fno-sanitize-recover=all',

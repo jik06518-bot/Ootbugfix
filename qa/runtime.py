@@ -44,7 +44,7 @@ typedef struct { int kbdX,kbdY,kbdButton,charIndex,charPage,stickAdjX,stickAdjY;
 '''
 test += '\n'.join(l for l in controls.splitlines() if l.startswith('#define BTN_D'))+'\n'
 test += axis[axis.index('static s8'):axis.index('#define FA_LEFT_RIGHT')]
-test += keyboard[keyboard.index('static u8 sOotfaNameKeyboardPage'):keyboard.index('static void OotfaName_DrawKeyboard')]
+test += keyboard[keyboard.index('static u8 sOotfaNameKeyboardPage'):keyboard.index('#include "ootfa_settings.h"')]
 test += keyboard[keyboard.index('static void OotfaName_Navigate'):keyboard.index('static void OotfaName_EntryCursor')]
 test += r'''
 int main(void) {

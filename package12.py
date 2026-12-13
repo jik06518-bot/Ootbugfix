@@ -8,8 +8,8 @@ from ootfa.checksum import verify_crc6105
 plus = '--plus' in sys.argv[3:]
 if plus:
     from plus_assets import ui as localize, digits, font_path, hint, DIGIT_BOUNDS
-    from enable_plus import PATCHES
-    subprocess.run(['git', '-C', tree, 'apply', '--reverse', '--check', *PATCHES], check=True)
+    from enable_plus import patch_tree
+    patch_tree(tree, ref, reverse=True)
 
 def texture(index):
     data = segment(alpha,index)

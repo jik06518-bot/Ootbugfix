@@ -1,0 +1,25 @@
+#ifndef OOTFA_SETTINGS_H
+#define OOTFA_SETTINGS_H
+#include "ultra64.h"
+
+#define FA_FAST_TEXT    (1 << 0)
+#define FA_ALARM_NORMAL (1 << 1)
+#define FA_ALARM_OFF    (1 << 2)
+#define FA_ALARM_MASK   (FA_ALARM_NORMAL | FA_ALARM_OFF)
+#define FA_CONTRAST     (1 << 3)
+#define FA_SHORTCUTS    (1 << 4)
+#define FA_REPEAT       (1 << 5)
+#define FA_PICKUP       (1 << 6)
+#define FA_SHOP         (1 << 7)
+#define FA_INVERT       (1 << 8)
+#define FA_CLIMB        (1 << 9)
+#define FA_PUSH         (1 << 10)
+#define FA_SWIM         (1 << 11)
+#define FA_HOOD         (1 << 12)
+#define FA_HARD         (1 << 13)
+#define FA_DEFAULT (FA_CONTRAST | FA_SHORTCUTS | FA_REPEAT | FA_PICKUP | FA_SHOP | FA_CLIMB | FA_PUSH)
+extern u16 gOotfaOptions;
+#define FA_ENABLED(flag) ((gOotfaOptions & (flag)) != 0)
+
+void Ootfa_SaveOptions(u8* header);
+#endif

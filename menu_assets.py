@@ -1,0 +1,50 @@
+"""Generate the file-select menu's I4 masks. Screen coordinates use 320x240."""
+from PIL import Image, ImageDraw, ImageFont
+from pathlib import Path
+
+TABS = ['تنظیمات', 'کنترل', 'حرکت', 'راهنما']
+ROWS = [
+    'حالت صدا', 'هدف‌گیری با زد', 'سرعت متن', 'هشدار کمبود جان', 'کنتراست بالا',
+    'میان‌برهای جهت‌نما', 'تکرار حرکت نشانگر', 'دریافت سریع آیتم', 'خرید سریع', 'معکوس کردن نگاه عمودی',
+    'بالا رفتن سریع', 'هل دادن سریع', 'شنای سریع', 'دویدن با کلاه خرگوشی', 'آسیب دوبرابر',
+    'اجرای ساز', 'چکمهٔ آهنی', 'چکمهٔ شناور', 'نمایش سریع متن', 'راهنمای نقشه',
+]
+VALUES = [
+    'استریو', 'مونو', 'هدفون', 'فراگیر', 'تغییر', 'نگه‌داشتن', 'عادی', 'سریع',
+    'با فاصله', 'عادی', 'خاموش', 'خاموش', 'روشن',
+    'پایین', 'چپ', 'راست', 'نگه‌داشتن R', 'L',
+]
+FOOTER = ['L / R   صفحه', 'A   تغییر', 'B   ذخیره']
+
+
+def emit(path: Path, font: Path, encode):
+    """Only store the bounding rows, aligned to a full N64 texture word."""
+    labels = []
+    arrays = []
+    for group, strings, max_width, size in [
+        ('Tabs', TABS, 57, 14), ('Rows', ROWS, 142, 14),
+        ('Values', VALUES, 84, 14), ('Footer', FOOTER, 80, 12)
+    ]:
+        entries = []
+        for i, label in enumerate(strings):
+            for px in range(size, 9, -1):
+                face = ImageFont.truetype(str(font), px, layout_engine=ImageFont.Layout.RAQM)
+                mask = Image.new('L', (300, 48))
+                ImageDraw.Draw(mask).text((4, 1), label, font=face, fill=255, language='fa', direction='rtl')
+                mask = mask.crop(mask.getbbox())
+                if mask.width <= max_width and mask.height <= 17:
+                    break
+            else:
+                raise ValueError(f'Cannot fit {label}')
+            w, h = (mask.width + 15) & ~15, mask.height
+            tile = Image.new('L', (w, h))
+            tile.paste(mask)
+            data = encode(tile)
+            if len(data) > 2048 or len(data) % 8:
+                raise ValueError(label)
+            name = f'sFa{group}{i}'
+            words = (f'0x{data[k:k+8].hex()}ULL,' for k in range(0, len(data), 8))
+            arrays.append('static const u64 '+name+'[] = {\n'+'\n'.join(words)+'\n};')
+            entries.append('    {%s, %d, %d, %d},' % (name, w, h, mask.width))
+        labels.append('static const FaLabel sFa'+group+'[] = {\n'+'\n'.join(entries)+'\n};')
+    path.write_text('\n'.join(arrays + labels)+'\n')
