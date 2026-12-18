@@ -45,6 +45,10 @@ extern u8 gOotfaBoxOpen;
 #define FA_RUN     (1 << 7)
 #define FA_CHEAT(flag) ((gOotfaCheats & (flag)) != 0)
 
+// Six pause-only controls, never written to SRAM. Zero keeps vanilla behaviour.
+enum { FA_LOOK_X, FA_LOOK_Y, FA_MIRROR, FA_DEADZONE, FA_BUTTON_DIM, FA_MAP_DIM, FA_TUNE_COUNT };
+extern u8 gOotfaTune[FA_TUNE_COUNT];
+u16 Ootfa_DimAlpha(u16 alpha, s32 mode);
 void Ootfa_UpdateHUDPalette(void);
 void Ootfa_KeepOptions(void);
 void Ootfa_RestoreOptions(void);

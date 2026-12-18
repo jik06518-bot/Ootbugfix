@@ -8,10 +8,10 @@ typedef uint32_t u32;
 typedef uint16_t u16;
 typedef uint8_t u8;
 typedef struct { int beatingHeartOscillator, beatingHeartOscillatorDirection; struct { int ocarina; } restrictions; } InterfaceContext;
-typedef struct { struct { int bgCheckFlags; } actor; int actionFunc, textboxBtnCooldownTimer, stateFlags1, stateFlags2, currentBoots; } Player;
-typedef struct { struct { u16 button; } cur, press; } Input;
-typedef struct { int shootingGalleryStatus, bombchuBowlingStatus, pauseCtx, transitionTrigger, transitionMode; struct { int msgMode; } msgCtx; InterfaceContext interfaceCtx; } PlayState;
-static struct { int16_t rupeeAccumulator; struct { struct { struct { int16_t rupees; } playerData; } info; } save; } gSaveContext;
+typedef struct { struct { int bgCheckFlags; float speed; } actor; int actionFunc, textboxBtnCooldownTimer, stateFlags1, stateFlags2, currentBoots; } Player;
+typedef struct { struct { u16 button; } cur, press; struct { int stick_x, stick_y; } rel; } Input;
+typedef struct { int shootingGalleryStatus, bombchuBowlingStatus, pauseCtx, transitionTrigger, transitionMode; struct { int msgMode; } msgCtx; InterfaceContext interfaceCtx; struct { Input input[1]; } state; int gameplayFrames; } PlayState;
+static struct { int timerState, subTimerState, minigameState; int16_t rupeeAccumulator; struct { struct { struct { int16_t rupees; } playerData; } info; } save; } gSaveContext;
 static int capacity, owned, equipped, changes, adult, cs, cutscene, testCritical, alerts, sOotfaAlertSkip;
 static Player link;
 static int testInstrument, used;
@@ -32,7 +32,7 @@ static int testInstrument, used;
 #define BOOTS_EQUIP_TO_PLAYER(b) ((b)-1)
 #define Inventory_ChangeEquipment(t,b) (equipped=(b))
 #define Player_SetBootData(p,l) (++changes)
-enum { MSGMODE_NONE=0, TRANS_TRIGGER_OFF=0, TRANS_MODE_OFF=0, Player_Action_Idle=0,
+enum { TIMER_STATE_OFF=0, SUBTIMER_STATE_OFF=0, MSGMODE_NONE=0, TRANS_TRIGGER_OFF=0, TRANS_MODE_OFF=0, Player_Action_Idle=0,
        BGCHECKFLAG_GROUND=1, BTN_DLEFT=2, BTN_DRIGHT=1,
        BTN_DDOWN=8, Player_Action_8084DAB4=3, Player_Action_8084D610=4, Player_Action_8084D84C=5, ITEM_OCARINA_FAIRY=7, ITEM_OCARINA_OF_TIME=8,
        PLAYER_STATE1_23=4, PLAYER_STATE1_27=8, PLAYER_STATE1_CARRYING_ACTOR=1, PLAYER_STATE1_TALKING=2,
@@ -196,6 +196,54 @@ static void check_view(void) {
     assert(Ootfa_LoadOptions(header)==FA_FAST_TEXT && gOotfaView==FA_VIEW_DEFAULT);
 }
 
+static void check_tuning(void) {
+    PlayState p = {0};
+    Player player = {0};
+    for (int precise=0; precise<2; ++precise) {
+        gOotfaView = precise ? FA_AIM : 0;
+        for (int speed=0; speed<3; ++speed) {
+            gOotfaTune[FA_LOOK_X] = speed;
+            for (int zone=0; zone<3; ++zone) {
+                gOotfaTune[FA_DEADZONE] = zone;
+                int prev = 0;
+                for (int x=0; x<=127; ++x) {
+                    int r = Ootfa_TuneAxis(x, FA_LOOK_X);
+                    assert(r >= prev && r <= (x > 64 ? x : 64));
+                    assert(!r == (x <= zone * 4));
+                    assert(-r == Ootfa_TuneAxis(-x, FA_LOOK_X));
+                    if (!zone && !speed) assert(r == (precise ? Ootfa_LookAxis(x) : x));
+                    int y = Ootfa_TuneAxis(x, FA_LOOK_Y);
+                    gOotfaTune[FA_MIRROR] = 1;
+                    assert(-r == Ootfa_TuneAxis(x, FA_LOOK_X) && y == Ootfa_TuneAxis(x, FA_LOOK_Y));
+                    gOotfaTune[FA_MIRROR] = 0;
+                    prev = r;
+                }
+            }
+        }
+    }
+    for (int a=0; a<=255; ++a) {
+        assert(Ootfa_DimAlpha(a, 0) == a);
+        assert(Ootfa_DimAlpha(a, 2) <= Ootfa_DimAlpha(a, 1) && Ootfa_DimAlpha(a, 1) <= a);
+    }
+    p.gameplayFrames = 100;
+    cutscene = testCritical = 0;
+    gOotfaTune[FA_BUTTON_DIM] = 3;
+    for (int i=1; i<=80; ++i) assert(Ootfa_ItemDim(&p, &player) == (i < 48 ? 0 : (i < 60 ? 1 : 2)));
+    p.state.input[0].rel.stick_x = 20;
+    assert(!Ootfa_ItemDim(&p, &player));
+    gOotfaTune[FA_BUTTON_DIM] = 2;
+    assert(Ootfa_ItemDim(&p, &player) == 2);
+    testCritical = 1;
+    assert(!Ootfa_ItemDim(&p, &player));
+    testCritical = 0;
+    gSaveContext.timerState = 4;
+    assert(!Ootfa_ItemDim(&p, &player));
+    gSaveContext.timerState = 0;
+    player.stateFlags1 = PLAYER_STATE1_23;
+    assert(!Ootfa_ItemDim(&p, &player));
+    Ootfa_RestoreOptions();
+}
+
 int main(void) {
     int limits[] = {99,200,500};
     for (int c=0; c<3; ++c) {
@@ -207,5 +255,6 @@ int main(void) {
     check_shortcuts();
     check_alarms();
     check_view();
+    check_tuning();
     puts("Wallet limits, conditional boots, alert cadence and reset OK");
 }

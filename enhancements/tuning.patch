@@ -1,0 +1,155 @@
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -12435,14 +12435,28 @@
+ }
+ 
++// Only the look/aim path. Movement, menu navigation and scripted cameras
++// keep the controller's original input. Never amplify beyond full tilt.
++static s16 Ootfa_TuneAxis(s16 stick, s32 axis) {
++    s32 v = stick < 0 ? -stick : stick;
++    s32 zone = gOotfaTune[FA_DEADZONE] * 4;
++    s32 reverse = stick < 0;
++    if (v <= zone) return 0;
++    if (zone && v < 64) v = ((v - zone) * 64 + (64 - zone) / 2) / (64 - zone);
++    if (FA_VIEW(FA_AIM)) v = Ootfa_LookAxis(v);
++    if (gOotfaTune[axis] == 1) v = (v * 3 + 2) >> 2;
++    if (gOotfaTune[axis] == 2 && v < 64) {
++        v = (v * 5 + 2) >> 2;
++        if (v > 64) v = 64;
++    }
++    if (axis == FA_LOOK_X && gOotfaTune[FA_MIRROR]) reverse = !reverse;
++    return reverse ? -v : v;
++}
++
+ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+     s32 temp1;
+     s16 temp2;
+     s16 temp3;
+-    s16 lookY = sControlInput->rel.stick_y;
+-    s16 lookX = sControlInput->rel.stick_x;
+-    if (FA_VIEW(FA_AIM)) {
+-        lookX = Ootfa_LookAxis(lookX);
+-        lookY = Ootfa_LookAxis(lookY);
+-    }
++    s16 lookY = Ootfa_TuneAxis(sControlInput->rel.stick_y, FA_LOOK_Y);
++    s16 lookX = Ootfa_TuneAxis(sControlInput->rel.stick_x, FA_LOOK_X);
+     if (FA_ENABLED(FA_INVERT)) lookY = -lookY;
+ 
+--- a/src/code/z_map_exp.c
++++ b/src/code/z_map_exp.c
+@@ -423,4 +423,8 @@
+     s32 mapIndex = gSaveContext.mapIndex;
+ 
++    // Adjust the background only. Compass arrows still use the game's
++    // unscaled alpha threshold, including when the map is toggled off.
++    u16 mapAlpha = Ootfa_DimAlpha(interfaceCtx->minimapAlpha, gOotfaTune[FA_MAP_DIM]);
++
+     OPEN_DISPS(play->state.gfxCtx, "../z_map_exp.c", 626);
+ 
+@@ -443,5 +447,5 @@
+ 
+                     if (CHECK_DUNGEON_ITEM(DUNGEON_MAP, mapIndex)) {
+-                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 100, 255, 255, interfaceCtx->minimapAlpha);
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 100, 255, 255, mapAlpha);
+ 
+                         gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegment, G_IM_FMT_I, MAP_I_TEX_WIDTH,
+@@ -452,10 +456,10 @@
+                         // Reuse the loaded map tile to outline the bright edges on pale backgrounds.
+                         if (FA_ENABLED(FA_CONTRAST)) {
+-                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, interfaceCtx->minimapAlpha);
++                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, mapAlpha);
+                             gSPTextureRectangle(OVERLAY_DISP++, (R_DGN_MINIMAP_X + 1) << 2, (R_DGN_MINIMAP_Y + 1) << 2,
+                                                 ((R_DGN_MINIMAP_X + 1) + MAP_I_TEX_WIDTH) << 2,
+                                                 ((R_DGN_MINIMAP_Y + 1) + MAP_I_TEX_HEIGHT) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10,
+                                                 1 << 10);
+-                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 132, 248, 255, interfaceCtx->minimapAlpha);
++                            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 132, 248, 255, mapAlpha);
+                         }
+                         gSPTextureRectangle(OVERLAY_DISP++, R_DGN_MINIMAP_X << 2, R_DGN_MINIMAP_Y << 2,
+@@ -509,5 +513,5 @@
+                     gDPSetCombineMode(OVERLAY_DISP++, G_CC_MODULATEIA_PRIM, G_CC_MODULATEIA_PRIM);
+                     gDPSetPrimColor(OVERLAY_DISP++, 0, 0, R_MINIMAP_COLOR(0), R_MINIMAP_COLOR(1), R_MINIMAP_COLOR(2),
+-                                    interfaceCtx->minimapAlpha);
++                                    mapAlpha);
+ 
+                     gDPLoadTextureBlock_4b(OVERLAY_DISP++, interfaceCtx->mapSegment, G_IM_FMT_IA,
+@@ -518,10 +522,10 @@
+                     // Reuse the loaded map tile to outline the bright edges on pale backgrounds.
+                     if (FA_ENABLED(FA_CONTRAST)) {
+-                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, interfaceCtx->minimapAlpha);
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 3, 10, 25, mapAlpha);
+                         gSPTextureRectangle(OVERLAY_DISP++, (R_OW_MINIMAP_X + 1) << 2, (R_OW_MINIMAP_Y + 1) << 2,
+                                             ((R_OW_MINIMAP_X + 1) + gMapData->owMinimapWidth[mapIndex]) << 2,
+                                             ((R_OW_MINIMAP_Y + 1) + gMapData->owMinimapHeight[mapIndex]) << 2, G_TX_RENDERTILE, 0,
+                                             0, 1 << 10, 1 << 10);
+-                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 68, 242, 255, interfaceCtx->minimapAlpha);
++                        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 68, 242, 255, mapAlpha);
+                     }
+                     gSPTextureRectangle(OVERLAY_DISP++, R_OW_MINIMAP_X << 2, R_OW_MINIMAP_Y << 2,
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -3208,4 +3208,30 @@
+ }
+ 
++// Fade only B and the three C item icons. Leave the action prompt, timers,
++// hearts, magic, horse boosts and the game's own transitions alone.
++static s32 Ootfa_ItemDim(PlayState* play, Player* player) {
++    static u8 idle;
++    Input* input = &play->state.input[0];
++    s32 mode = gOotfaTune[FA_BUTTON_DIM];
++    if (!mode || IS_PAUSED(&play->pauseCtx) || play->gameplayFrames < 2 ||
++        play->msgCtx.msgMode != MSGMODE_NONE || Play_InCsMode(play) || Health_IsCritical() ||
++        gSaveContext.timerState != TIMER_STATE_OFF || gSaveContext.subTimerState != SUBTIMER_STATE_OFF ||
++        gSaveContext.minigameState == 1 || play->shootingGalleryStatus || !player ||
++        (player->stateFlags1 & (PLAYER_STATE1_23 | PLAYER_STATE1_27))) {
++        idle = 0;
++        return 0;
++    }
++    if (mode != 3) {
++        idle = 0;
++        return mode;
++    }
++    if (input->cur.button || input->rel.stick_x || input->rel.stick_y || player->actor.speed != 0.0f) {
++        idle = 0;
++    } else if (idle < 60) {
++        idle++;
++    }
++    return idle < 48 ? 0 : (idle < 60 ? 1 : 2);
++}
++
+ void Interface_Draw(PlayState* play) {
+     static s16 magicArrowEffectsR[] = { 255, 100, 255 };
+@@ -3238,4 +3264,6 @@
+     s16 svar5;
+     s16 timerId;
++    s32 dim;
++    u16 savedB, savedLeft, savedDown, savedRight;
+ 
+     OPEN_DISPS(play->state.gfxCtx, "../z_parameter.c", 3405);
+@@ -3364,4 +3392,15 @@
+         Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+ 
++        dim = Ootfa_ItemDim(play, player);
++        if (dim) {
++            savedB = interfaceCtx->bAlpha;
++            savedLeft = interfaceCtx->cLeftAlpha;
++            savedDown = interfaceCtx->cDownAlpha;
++            savedRight = interfaceCtx->cRightAlpha;
++            interfaceCtx->bAlpha = Ootfa_DimAlpha(savedB, dim);
++            interfaceCtx->cLeftAlpha = Ootfa_DimAlpha(savedLeft, dim);
++            interfaceCtx->cDownAlpha = Ootfa_DimAlpha(savedDown, dim);
++            interfaceCtx->cRightAlpha = Ootfa_DimAlpha(savedRight, dim);
++        }
+         Interface_DrawItemButtons(play);
+ 
+@@ -3470,4 +3509,10 @@
+         gDPPipeSync(OVERLAY_DISP++);
+ 
++        if (dim) {
++            interfaceCtx->bAlpha = savedB;
++            interfaceCtx->cLeftAlpha = savedLeft;
++            interfaceCtx->cDownAlpha = savedDown;
++            interfaceCtx->cRightAlpha = savedRight;
++        }
+         func_8008A994(interfaceCtx);
+ 

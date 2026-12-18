@@ -54,7 +54,7 @@ static void check_custom_defaults(void) {
     assert(press(BTN_DLEFT) && (gOotfaOptions & FA_ALARM_MASK) == FA_ALARM_NORMAL);
     assert(press(BTN_Z) && press(BTN_A) && (gOotfaOptions & FA_SHORTCUTS));
     // Resetting cheats cannot discard either settings page.
-    assert(press(BTN_Z) && press(BTN_A) && press(BTN_R));
+    assert(press(BTN_Z) && press(BTN_Z) && press(BTN_A) && press(BTN_R));
     assert(!gOotfaCheats && gOotfaView == FA_AIM && (gOotfaOptions & FA_SHORTCUTS));
     assert(press(BTN_Z) && press(BTN_Z) && press(BTN_R));
     assert(gOotfaView == view && gOotfaOptions == original);
@@ -86,9 +86,19 @@ int main(void) {
         assert(press(BTN_A));
         assert(press(BTN_Z));
     }
+    assert(sFaQuickTab == 3 && Ootfa_PanelRows() == 6);
+    assert(press(BTN_DUP) && sFaChoice == 5 && press(BTN_DDOWN) && !sFaChoice);
+    for (int i=0; i<FA_TUNE_COUNT; ++i) {
+        assert(press(BTN_DLEFT) && gOotfaTune[i] == sFaTuneCounts[i]-1);
+        assert(sFaTuneValues[i][gOotfaTune[i]] < 19);
+        assert(press(BTN_A) && !gOotfaTune[i] && press(BTN_A) && gOotfaTune[i]==1);
+        assert(press(BTN_DDOWN));
+    }
+    assert(press(BTN_Z));
     assert(!sFaQuickTab && gOotfaOptions==(FA_DEFAULT ^ FA_SHORTCUTS) &&
            gOotfaView==(FA_VIEW_DEFAULT ^ FA_WIDE));
     assert(press(BTN_Z) && press(BTN_R));
+    for (int i=0; i<FA_TUNE_COUNT; ++i) assert(!gOotfaTune[i]);
     assert(gOotfaOptions==FA_DEFAULT && gOotfaView==FA_VIEW_DEFAULT && paletteChanges==3);
     assert(gOotfaCheats==255 && gOotfaOutfit==6);
     assert(press(BTN_A) && press(BTN_B) && !gOotfaBoxOpen);
@@ -116,5 +126,5 @@ int main(void) {
     assert(Health_ChangeBy(NULL,-4) && gSaveContext.save.info.playerData.health==36);
     assert(!Health_ChangeBy(NULL,-32768) && !gSaveContext.save.info.playerData.health);
     check_custom_defaults();
-    puts("Pause gates, 18 temporary preferences, eight flags, six colors, reset, header, health, wallet, ammo and damage OK");
+    puts("Pause gates, 24 temporary preferences, eight flags, six colors, reset, header, health, wallet, ammo and damage OK");
 }

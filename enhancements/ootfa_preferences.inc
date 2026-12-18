@@ -30,6 +30,13 @@ u8 gOotfaBoxOpen;
 static u16 sFaOriginalOptions;
 static u8 sFaOriginalView;
 static u8 sFaTemporary;
+u8 gOotfaTune[FA_TUNE_COUNT];
+
+u16 Ootfa_DimAlpha(u16 alpha, s32 mode) {
+    if (mode == 1) return (alpha * 3 + 2) >> 2;
+    if (mode == 2) return (alpha + 1) >> 1;
+    return alpha;
+}
 
 void Ootfa_KeepOptions(void) {
     if (!sFaTemporary) {
@@ -40,6 +47,8 @@ void Ootfa_KeepOptions(void) {
 }
 
 void Ootfa_RestoreOptions(void) {
+    s32 i;
+    for (i = 0; i < FA_TUNE_COUNT; i++) gOotfaTune[i] = 0;
     if (sFaTemporary) {
         gOotfaOptions = sFaOriginalOptions;
         gOotfaView = sFaOriginalView;

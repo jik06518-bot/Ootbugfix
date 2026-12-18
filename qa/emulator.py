@@ -18,7 +18,7 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -78,6 +78,13 @@ def verify(trace):
             assert flags[at] == val, (at, flags[at])
         assert [r['boots'] for r in states if r['frame'] in (2040,2160,2280,2400)] == [2,1,3,1]
         assert any(r['frame'] > 4850 and r['text_id'] == 0x86E for r in events('observation'))
+    elif args.test == 'tune':
+        tuning = {r['frame']: r['values'] for r in events('tuning')}
+        assert tuning[2040] == [0] * 6
+        for at in (3510, 4020, 4800):
+            assert tuning[at] == [1,2,1,1,3,2], (at, tuning[at])
+        assert tuning[4890] == tuning[5280] == [0] * 6
+        assert all(r['options'] == 1784 and not r['cheats'] for r in events('flags') if r['frame'] >= 2040)
     elif args.test == 'quick':
         views = {r['frame']: r['view'] for r in events('camera')}
         flags = {r['frame']: (views[r['frame']], r['options'], r['cheats'], r['open']) for r in events('flags')}
@@ -164,6 +171,10 @@ if args.test in ('recover', 'save'):
     cfg = configuration(linker)
     script = 'save.txt'
     shots = '1300,1900,2090' if args.test == 'recover' else '2200,2500,2680,2870,3250'
+elif args.test == 'tune':
+    cfg = configuration(linker)
+    env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
+    script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
 elif args.test == 'quick':
     cfg = configuration(linker)
     env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
