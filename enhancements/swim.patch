@@ -1,0 +1,29 @@
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -12118,5 +12118,8 @@
+     u16 pressed = input->press.button;
+ 
+-    s32 swimming = this->actionFunc == Player_Action_8084DAB4;
++    // Waiting on the surface, swimming forward and facing a target have
++    // different actions. Never change boots in a dive or climbing animation.
++    s32 swimming = this->actionFunc == Player_Action_8084D610 ||
++                   this->actionFunc == Player_Action_8084D84C || this->actionFunc == Player_Action_8084DAB4;
+     s32 grounded = this->actionFunc == Player_Action_Idle && (this->actor.bgCheckFlags & BGCHECKFLAG_GROUND);
+     u8 instrument;
+@@ -12142,5 +12145,5 @@
+         return;
+     }
+-    if (!LINK_IS_ADULT) return;
++    if (!LINK_IS_ADULT || (pressed == BTN_DRIGHT && (this->stateFlags1 & PLAYER_STATE1_27))) return;
+     boots = pressed == BTN_DLEFT ? EQUIP_VALUE_BOOTS_IRON : EQUIP_VALUE_BOOTS_HOVER;
+     if (CUR_EQUIP_VALUE(EQUIP_TYPE_BOOTS) == boots) {
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -2640,5 +2640,6 @@
+                 interfaceCtx->lensMagicConsumptionTimer--;
+                 if (interfaceCtx->lensMagicConsumptionTimer == 0) {
+-                    gSaveContext.save.info.playerData.magic--;
++                    // Preserve the normal timer and shutoff checks without a one-frame dip.
++                    if (!FA_CHEAT(FA_MAGIC)) gSaveContext.save.info.playerData.magic--;
+                     interfaceCtx->lensMagicConsumptionTimer = 80;
+                 }

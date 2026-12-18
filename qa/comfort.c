@@ -34,7 +34,7 @@ static int testInstrument, used;
 #define Player_SetBootData(p,l) (++changes)
 enum { MSGMODE_NONE=0, TRANS_TRIGGER_OFF=0, TRANS_MODE_OFF=0, Player_Action_Idle=0,
        BGCHECKFLAG_GROUND=1, BTN_DLEFT=2, BTN_DRIGHT=1,
-       BTN_DDOWN=8, Player_Action_8084DAB4=3, ITEM_OCARINA_FAIRY=7, ITEM_OCARINA_OF_TIME=8,
+       BTN_DDOWN=8, Player_Action_8084DAB4=3, Player_Action_8084D610=4, Player_Action_8084D84C=5, ITEM_OCARINA_FAIRY=7, ITEM_OCARINA_OF_TIME=8,
        PLAYER_STATE1_23=4, PLAYER_STATE1_27=8, PLAYER_STATE1_CARRYING_ACTOR=1, PLAYER_STATE1_TALKING=2,
        PLAYER_STATE2_USING_OCARINA=1, PLAYER_STATE2_CRAWLING=2,
        EQUIP_VALUE_BOOTS_KOKIRI=1, EQUIP_VALUE_BOOTS_IRON=2, EQUIP_VALUE_BOOTS_HOVER=3 };
@@ -119,6 +119,21 @@ static void check_shortcuts(void) {
     gOotfaOptions = FA_DEFAULT;
     Ootfa_QuickBoots(&link, &p, &i);
     assert(changes == 1 && equipped == 2);
+    link.actionFunc = Player_Action_8084D610;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(changes == 2 && equipped == 1);
+    link.actionFunc = Player_Action_8084D84C;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(changes == 3 && equipped == 2);
+    link.actionFunc = Player_Action_Idle;
+    link.stateFlags1 = PLAYER_STATE1_27;
+    link.actor.bgCheckFlags = 1;
+    i.press.button = i.cur.button = BTN_DRIGHT;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(changes == 3 && equipped == 2);
+    i.press.button = i.cur.button = BTN_DLEFT;
+    Ootfa_QuickBoots(&link, &p, &i);
+    assert(changes == 4 && equipped == 1);
 }
 
 static void check_alarms(void) {
