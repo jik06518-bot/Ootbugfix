@@ -41,6 +41,26 @@ static int press(int button) {
     return Ootfa_CheatInput(&pauseCtx, &input);
 }
 
+static void check_custom_defaults(void) {
+    u16 original = FA_INVERT | FA_ALARM_OFF | FA_REPEAT;
+    u8 view = FA_WIDE | FA_AIM;
+    gOotfaOptions = original;
+    gOotfaView = view;
+    assert(press(BTN_L) && press(BTN_Z) && press(BTN_A));
+    assert(gOotfaView == FA_AIM);
+    assert(press(BTN_DUP) && press(BTN_DUP) && sFaChoice == 7);
+    assert(press(BTN_DRIGHT) && !(gOotfaOptions & FA_ALARM_MASK));
+    assert(press(BTN_DLEFT) && gOotfaOptions == original);
+    assert(press(BTN_DLEFT) && (gOotfaOptions & FA_ALARM_MASK) == FA_ALARM_NORMAL);
+    assert(press(BTN_Z) && press(BTN_A) && (gOotfaOptions & FA_SHORTCUTS));
+    // Resetting cheats cannot discard either settings page.
+    assert(press(BTN_Z) && press(BTN_A) && press(BTN_R));
+    assert(!gOotfaCheats && gOotfaView == FA_AIM && (gOotfaOptions & FA_SHORTCUTS));
+    assert(press(BTN_Z) && press(BTN_Z) && press(BTN_R));
+    assert(gOotfaView == view && gOotfaOptions == original);
+    assert(press(BTN_START) && !gOotfaBoxOpen);
+}
+
 int main(void) {
     u8 before[16] = {0}, after[16] = {0};
     Ootfa_SaveOptions(before);
@@ -95,5 +115,6 @@ int main(void) {
     gOotfaOptions |= FA_HARD;
     assert(Health_ChangeBy(NULL,-4) && gSaveContext.save.info.playerData.health==36);
     assert(!Health_ChangeBy(NULL,-32768) && !gSaveContext.save.info.playerData.health);
+    check_custom_defaults();
     puts("Pause gates, 18 temporary preferences, eight flags, six colors, reset, header, health, wallet, ammo and damage OK");
 }

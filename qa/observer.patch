@@ -1,8 +1,14 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,43 @@
+@@ -230,4 +230,49 @@
          fflush(trace_file);
      }
++    if (frame % 30 == 0 && getenv("QA_HAZARD") && current.player >= 0x80000400 && current.player < 0x80400000) {
++        uint32_t save=fixture_save_context;
++        fprintf(trace_file,"{\"kind\":\"status\",\"frame\":%u,\"timer\":%u,\"seconds\":%u,\"magic\":%u,\"state\":%u,\"capacity\":%u,\"depth\":%u,\"y\":%u,\"boots\":%u,\"hp\":%u,\"mode\":%u,\"scene\":%u}\n",
++                frame,debug_read16(save+0x13ce),debug_read16(save+0x13d0),debug_read8(save+0x33),debug_read16(save+0x13f0),debug_read16(save+0x13f4),
++                debug_read32(current.player+0x84),debug_read32(current.player+0x28),debug_read16(save+0x70)>>12,debug_read16(save+0x30),current.mode,current.scene);
++    }
 +    if (frame % 10 == 0 && getenv("QA_VIEW")) {
 +        uint32_t cam=observed_play+0x1e0;
 +        uint32_t view=strtoul(getenv("QA_VIEW"),NULL,16);
@@ -44,7 +50,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +275,7 @@
+@@ -236,4 +281,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {

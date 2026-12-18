@@ -14,8 +14,9 @@ import tempfile
 
 qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
+entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -33,9 +34,9 @@ def prepare(data):
     if len(data) != 32768:
         raise ValueError('Expected 32 KiB Mupen64Plus SRAM')
     buf = word_swap(data)
-    if args.test in ('view','normal'):
-        marker = 0x7F if args.test == 'view' else 0x60
-        buf[12:16] = bytes([marker, 6, 248, marker ^ 6 ^ 248 ^ 0xA9])
+    # Make the shortcut and camera checks independent of the original options.
+    marker = {'view': 0x7F, 'normal': 0x60}.get(args.test, 0x78)
+    buf[12:16] = bytes([marker, 6, 248, marker ^ 6 ^ 248 ^ 0xA9])
     for n in (0, 3):
         start = 0x20 + n*0x1450
         slot = memoryview(buf)[start:start+0x1354]
@@ -49,6 +50,13 @@ def prepare(data):
         struct.pack_into('>H', slot, 0x9C, 0x7102)
         struct.pack_into('>H', slot, 0x70, 0x1102)
         slot[0x68] = 0x3C
+        if args.test in entrances:
+            struct.pack_into('>HH', slot, 0x2E, 0x100, 0x100)  # 16 hearts
+            if args.test == 'magic':
+                slot[0x3A] = 1  # single magic meter
+                slot[0x32:0x34] = bytes([1, 32])
+                slot[0x81] = slot[0x69] = 0x0F  # Lens of Truth on C-left
+                slot[0x6C] = 0x0D
         struct.pack_into('>H', slot, 0x1352, checksum())
     return word_swap(buf)
 
@@ -63,6 +71,36 @@ def verify(trace):
             assert flags[at] == val, (at, flags[at])
         assert [r['boots'] for r in states if r['frame'] in (2040,2160,2280,2400)] == [2,1,3,1]
         assert any(r['frame'] > 4850 and r['text_id'] == 0x86E for r in events('observation'))
+    elif args.test == 'quick':
+        views = {r['frame']: r['view'] for r in events('camera')}
+        flags = {r['frame']: (views[r['frame']], r['options'], r['cheats'], r['open']) for r in events('flags')}
+        # Wide view, lower contrast and double damage persist across closing pause.
+        # R on a settings page must restore the snapshot without disabling life.
+        for at, val in {2040:(24,1784,0,0), 2640:(24,1784,1,1), 2820:(25,1784,1,1),
+                        2910:(25,1776,1,1), 3090:(25,9968,1,1), 3360:(25,9968,1,0),
+                        3750:(25,9968,1,1), 3870:(24,1784,1,1), 4110:(24,1784,0,1),
+                        4410:(24,1784,0,0)}.items():
+            assert flags[at] == val, (at, flags[at])
+    elif args.test in entrances:
+        assert [r['entrance'] for r in events('injected_scene_transition')] == [entrances[args.test]]
+        samples = {r['frame']: r for r in events('status')}
+        codes = {r['frame']: r['cheats'] for r in events('flags')}
+        scene, code = {'water': (5,4), 'heat': (97,8), 'magic': (85,2)}[args.test]
+        assert codes[3150] == 0 and codes[4320] == code
+        assert samples[4800]['scene'] == scene and samples[4800]['hp'] == 256
+        if args.test == 'magic':
+            assert samples[3150]['magic'] == 32
+            for at in range(4320, 4891, 30):
+                r = samples[at]
+                assert r['state'] == 7 and r['magic'] == r['capacity'] == 48, r
+        else:
+            assert samples[3150]['timer'] == 4 and samples[3150]['seconds'] > samples[3240]['seconds']
+            assert all(samples[at]['timer'] == 0 for at in range(4140, 4801, 30))
+            if args.test == 'water':
+                def depth(at):
+                    return struct.unpack('>f', struct.pack('>I', samples[at]['depth']))[0]
+                assert [samples[at]['boots'] for at in (2880,3150,4320,4800)] == [1,2,2,1]
+                assert depth(2880) < 60 and depth(4320) > 130 and depth(4800) < 60
     elif args.test in ('view','normal'):
         cameras = {r['frame']: r for r in events('camera')}
         enabled = args.test == 'view'
@@ -107,7 +145,15 @@ env = os.environ.copy()
 env.pop('RIDE',None)
 for key, name in [('CHEATS','gOotfaCheats'),('STYLE','gOotfaOutfit'),('OPEN','gOotfaBoxOpen'),('FLAGS','gOotfaOptions')]:
     env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+name+r'\b',linker)[1]
-if args.test in ('view','normal'):
+if args.test == 'quick':
+    cfg = configuration(linker)
+    env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
+    script, shots = 'quick.txt', '2600,2720,2920,3110,3380,3680,3790,3880,3950,4050,4120,4440'
+elif args.test in entrances:
+    env['QA_HAZARD'] = '1'
+    cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=entrances[args.test])
+    script, shots = args.test+'.txt', '2070,2730,2900,3050,3300,3600,3900,4100,4400,4900'
+elif args.test in ('view','normal'):
     cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=0x211)
     env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
     script, shots = 'camera.txt', '2000,2210,2270,2370,2840,3050,3150,3210,3300,3500'
