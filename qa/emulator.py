@@ -12,11 +12,13 @@ import subprocess
 import sys
 import tempfile
 
+from save_slots import damage_copies, verify_slots
+
 qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -58,13 +60,18 @@ def prepare(data):
                 slot[0x81] = slot[0x69] = 0x0F  # Lens of Truth on C-left
                 slot[0x6C] = 0x0D
         struct.pack_into('>H', slot, 0x1352, checksum())
+    if args.test in ('recover', 'save'):
+        damage_copies(buf)
     return word_swap(buf)
 
 def verify(trace):
     def events(kind):
         return [r for r in trace if r['kind'] == kind]
     states = events('horse')
-    if args.test == 'box':
+    if args.test in ('recover', 'save'):
+        assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
+        verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'box':
         flags = {r['frame']:(r['cheats'],r['look'],r['open']) for r in events('flags')}
         for at, val in {2040:(0,0,0), 3660:(255,4,1), 3990:(255,4,0),
                         4380:(255,4,1), 4470:(0,0,1), 4770:(0,0,0)}.items():
@@ -137,7 +144,9 @@ print('Private results',folder,flush=True)
 save = folder/'data/mupen64plus/save'
 save.mkdir(parents=True)
 (folder/'config').mkdir()
-(save/('THE LEGEND OF ZELDA-'+hashlib.md5(rom).hexdigest()[:8].upper()+'.sra')).write_bytes(prepare(args.save.read_bytes()))
+save_path = save/('THE LEGEND OF ZELDA-'+hashlib.md5(rom).hexdigest()[:8].upper()+'.sra')
+initial = prepare(args.save.read_bytes())
+save_path.write_bytes(initial)
 shutil.copyfile(args.ref/'native/scripted_input.c',folder/'input.c')
 subprocess.run(['git','apply','--no-index',qa/'observer.patch'],cwd=folder,check=True)
 subprocess.run(['cc','-O2','-fPIC','-shared','input.c','-o','observer.so','-ldl'],cwd=folder,check=True)
@@ -145,7 +154,11 @@ env = os.environ.copy()
 env.pop('RIDE',None)
 for key, name in [('CHEATS','gOotfaCheats'),('STYLE','gOotfaOutfit'),('OPEN','gOotfaBoxOpen'),('FLAGS','gOotfaOptions')]:
     env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+name+r'\b',linker)[1]
-if args.test == 'quick':
+if args.test in ('recover', 'save'):
+    cfg = configuration(linker)
+    script = 'save.txt'
+    shots = '1300,1900,2090' if args.test == 'recover' else '2200,2500,2680,2870,3250'
+elif args.test == 'quick':
     cfg = configuration(linker)
     env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
     script, shots = 'quick.txt', '2600,2720,2920,3110,3380,3680,3790,3880,3950,4050,4120,4440'

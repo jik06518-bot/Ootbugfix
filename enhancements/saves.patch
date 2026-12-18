@@ -1,0 +1,95 @@
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -616,48 +616,20 @@
+  */
+ void Sram_WriteSave(UNUSED SramContext* sramCtx) {
+-    u16 offset;
+-    u16 checksum;
+-    u16 j;
+-    u16* ptr;
+-
++    u16* ptr = (u16*)&gSaveContext.save;
++    u16 checksum = 0;
++    s32 slot = gSaveContext.fileNum;
++    s32 i;
++
++    if ((u32)slot >= 3) return;
+     gSaveContext.save.info.checksum.value = 0;
+-
+-    ptr = (u16*)&gSaveContext;
+-    checksum = j = 0;
+-
+-    for (offset = 0; offset < CHECKSUM_SIZE; offset++) {
+-        if (++j == 0x20) {
+-            j = 0;
+-        }
+-        checksum += *ptr++;
+-    }
+-
++    for (i = 0; i < CHECKSUM_SIZE; i++) {
++        checksum += ptr[i];
++    }
+     gSaveContext.save.info.checksum.value = checksum;
+ 
+-    ptr = (u16*)&gSaveContext;
+-    checksum = 0;
+-
+-    for (offset = 0; offset < CHECKSUM_SIZE; offset++) {
+-        if (++j == 0x20) {
+-            j = 0;
+-        }
+-        checksum += *ptr++;
+-    }
+-
+-    offset = gSramSlotOffsets[gSaveContext.fileNum];
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
+-
+-    ptr = (u16*)&gSaveContext;
+-    checksum = 0;
+-
+-    for (offset = 0; offset < CHECKSUM_SIZE; offset++) {
+-        if (++j == 0x20) {
+-            j = 0;
+-        }
+-        checksum += *ptr++;
+-    }
+-
+-    offset = gSramSlotOffsets[gSaveContext.fileNum + 3];
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    // SLOT_SIZE is the cartridge stride, not the size of the source buffer.
++    // Write only what Sram_OpenSave reads. Reuse the checksum for the mirror.
++    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + gSramSlotOffsets[slot], &gSaveContext.save, sizeof(Save));
++    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + gSramSlotOffsets[slot + 3], &gSaveContext.save, sizeof(Save));
+ }
+ 
+@@ -781,5 +753,5 @@
+ 
+                 i = gSramSlotOffsets[slotNum + 3];
+-                SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
++                SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext.save, sizeof(Save));
+ 
+                 //! @bug The ??= below is interpreted as a trigraph for # by IDO
+@@ -792,6 +764,8 @@
+             }
+ 
++            // The verification loop cleared the checksum, even for a good backup.
++            gSaveContext.save.info.checksum.value = newChecksum;
+             i = gSramSlotOffsets[slotNum];
+-            SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext, SLOT_SIZE);
++            SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + i, &gSaveContext.save, sizeof(Save));
+ 
+             PRINTF(T("ぽいんと＝%x(%d)  check_sum=%x(%x)\n", "point=%x(%d) check_sum=%x(%x)\n"), i, slotNum,
+@@ -961,5 +935,5 @@
+     offset = gSramSlotOffsets[fileSelect->selectedFileIndex];
+     MemCopy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext.save, sizeof(Save));
+ 
+     MemCopy(&fileSelect->n64ddFlags[fileSelect->selectedFileIndex], sramCtx->readBuff + offset + N64DD,
+@@ -968,5 +942,5 @@
+     offset = gSramSlotOffsets[fileSelect->selectedFileIndex + 3];
+     MemCopy(sramCtx->readBuff + offset, &gSaveContext, sizeof(Save));
+-    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext, SLOT_SIZE);
++    SRAM_WRITE(OS_K1_TO_PHYSICAL(0xA8000000) + offset, &gSaveContext.save, sizeof(Save));
+ 
+     PRINTF(T("ＣＬＥＡＲ終了\n", "CLEAR END\n"));
