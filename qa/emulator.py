@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ import tempfile
 qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['box', *sides])
+parser.add_argument('test', choices=['box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -32,6 +33,9 @@ def prepare(data):
     if len(data) != 32768:
         raise ValueError('Expected 32 KiB Mupen64Plus SRAM')
     buf = word_swap(data)
+    if args.test in ('view','normal'):
+        marker = 0x7F if args.test == 'view' else 0x60
+        buf[12:16] = bytes([marker, 6, 248, marker ^ 6 ^ 248 ^ 0xA9])
     for n in (0, 3):
         start = 0x20 + n*0x1450
         slot = memoryview(buf)[start:start+0x1354]
@@ -59,6 +63,20 @@ def verify(trace):
             assert flags[at] == val, (at, flags[at])
         assert [r['boots'] for r in states if r['frame'] in (2040,2160,2280,2400)] == [2,1,3,1]
         assert any(r['frame'] > 4850 and r['text_id'] == 0x86E for r in events('observation'))
+    elif args.test in ('view','normal'):
+        cameras = {r['frame']: r for r in events('camera')}
+        enabled = args.test == 'view'
+        def sample(at):
+            r = cameras[at]
+            assert r['view'] == (31 if enabled else 0) and r['mode'] == 0
+            x, z, ex, ez, fov = struct.unpack('>5f',struct.pack('>5I',*r['pos'],r['fov']))
+            yaw = math.degrees(math.atan2(x-ex,z-ez))
+            return fov, abs((yaw-r['yaw']*360/65536+180)%360-180)
+        assert abs(sample(2000)[0] - (66 if enabled else 60)) < 0.1
+        assert sample(2210)[1] > 45
+        assert (sample(2270)[1] < 5) if enabled else (sample(2270)[1] > 15)
+        assert cameras[3300]['setting'] == 0x18 and abs(sample(3300)[0]-60) < 0.1
+        assert sample(3300)[1] > 45  # balcony camera keeps its authored direction
     else:
         side, entry = sides[args.test]
         assert [r['entrance'] for r in events('injected_scene_transition')] == [0x4CE]
@@ -89,7 +107,11 @@ env = os.environ.copy()
 env.pop('RIDE',None)
 for key, name in [('CHEATS','gOotfaCheats'),('STYLE','gOotfaOutfit'),('OPEN','gOotfaBoxOpen'),('FLAGS','gOotfaOptions')]:
     env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+name+r'\b',linker)[1]
-if args.test == 'box':
+if args.test in ('view','normal'):
+    cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=0x211)
+    env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
+    script, shots = 'camera.txt', '2000,2210,2270,2370,2840,3050,3150,3210,3300,3500'
+elif args.test == 'box':
     cfg = configuration(linker)
     script, shots = 'cheat-box.txt', '2620,3670,3980,4360,4490,4770,4990,5230'
 else:

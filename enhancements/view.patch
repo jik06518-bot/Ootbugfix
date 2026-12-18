@@ -1,0 +1,135 @@
+--- a/src/code/z_camera.c
++++ b/src/code/z_camera.c
+@@ -1,2 +1,3 @@
++#include "ootfa_settings.h"
+ #include "libc64/math64.h"
+ #include "libc64/qrand.h"
+@@ -1601,4 +1602,14 @@
+ }
+ 
++// Keep scene cameras, titles, target locks and the horse's scripted ride intact.
++static s32 Ootfa_FreeView(Camera* camera) {
++    PlayState* play = camera->play;
++    return camera->camId == CAM_ID_MAIN && camera->status == CAM_STAT_ACTIVE &&
++           camera->mode == CAM_MODE_NORMAL && gSaveContext.gameMode == GAMEMODE_NORMAL &&
++           play->transitionTrigger == TRANS_TRIGGER_OFF && play->transitionMode == TRANS_MODE_OFF &&
++           play->msgCtx.msgMode == MSGMODE_NONE && !IS_PAUSED(&play->pauseCtx) &&
++           !(camera->player->stateFlags1 & PLAYER_STATE1_23) && !Play_InCsMode(play);
++}
++
+ s32 Camera_Normal1(Camera* camera) {
+     Vec3f* eye = &camera->eye;
+@@ -1771,4 +1782,11 @@
+ 
+     // set eyeAdjustment pitch from 79.65 degrees to -85 degrees
++    // Rotate before the normal wall test. Do not synthesize a Z press.
++    if (FA_VIEW(FA_CENTER) && FA_ENABLED(FA_SHORTCUTS) &&
++        camera->play->state.input[0].cur.button == BTN_DUP && Ootfa_FreeView(camera) &&
++        !(roData->interfaceField & NORMAL1_FLAG_4) && rwData->swing.unk_18 == 0) {
++        eyeAdjustment.yaw = Camera_LERPCeilS(camera->playerPosRot.rot.y - 0x7FFF, atEyeNextGeo.yaw, 0.24f, 10);
++    }
++
+     if (eyeAdjustment.pitch > 0x38A4) {
+         eyeAdjustment.pitch = 0x38A4;
+@@ -1815,5 +1833,6 @@
+         if (gSaveContext.save.info.playerData.health <= 16 && ((camera->play->state.frames % 256) == 0)) {
+             wiggleAdj = Rand_ZeroOne() * 10000.0f;
+-            camera->inputDir.y = wiggleAdj + camera->inputDir.y;
++            // Keep the RNG sequence, but do not steer the player at low health.
++            if (!FA_VIEW(FA_STEADY)) camera->inputDir.y = wiggleAdj + camera->inputDir.y;
+         }
+     } else {
+@@ -1825,5 +1844,9 @@
+ 
+     spA0 = (gSaveContext.save.info.playerData.health <= 16 ? 0.8f : 1.0f);
+-    camera->fov = Camera_LERPCeilF(roData->fovTarget * spA0, camera->fov, camera->fovUpdateRate, 1.0f);
++    if (FA_VIEW(FA_WIDE) && Ootfa_FreeView(camera) && roData->fovTarget >= 45.0f && roData->fovTarget <= 70.0f) {
++        camera->fov = Camera_LERPCeilF((roData->fovTarget + 6.0f) * spA0, camera->fov, camera->fovUpdateRate, 1.0f);
++    } else {
++        camera->fov = Camera_LERPCeilF(roData->fovTarget * spA0, camera->fov, camera->fovUpdateRate, 1.0f);
++    }
+     camera->roll = Camera_LERPCeilS(0, camera->roll, 0.5f, 0xA);
+     camera->atLERPStepScale = Camera_ClampLERPScale(camera, roData->atLERPScaleMax);
+@@ -8221,4 +8244,17 @@
+ 
+     numQuakesApplied = Quake_Update(camera, &camShake);
++    // Let each earthquake finish and fire its normal events. Only scale the view.
++    if (numQuakesApplied && FA_VIEW(FA_STEADY) && camera->camId == CAM_ID_MAIN &&
++        gSaveContext.gameMode == GAMEMODE_NORMAL && !Play_InCsMode(camera->play)) {
++        camShake.atOffset.x *= 0.25f;
++        camShake.atOffset.y *= 0.25f;
++        camShake.atOffset.z *= 0.25f;
++        camShake.eyeOffset.x *= 0.25f;
++        camShake.eyeOffset.y *= 0.25f;
++        camShake.eyeOffset.z *= 0.25f;
++        camShake.upPitchOffset /= 4;
++        camShake.upYawOffset /= 4;
++        camShake.fovOffset /= 4;
++    }
+ 
+     bgId = numQuakesApplied; // required to match
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -12435,4 +12435,12 @@
+ }
+ 
++// Lower sensitivity near the center, retain full deflection and sign.
++static s16 Ootfa_LookAxis(s16 stick) {
++    s32 magnitude = stick < 0 ? -stick : stick;
++    if (magnitude == 0 || magnitude >= 64) return stick;
++    magnitude = (magnitude * (64 + magnitude) + 64) / 128;
++    return stick < 0 ? -magnitude : magnitude;
++}
++
+ s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {
+     s32 temp1;
+@@ -12440,4 +12448,9 @@
+     s16 temp3;
+     s16 lookY = sControlInput->rel.stick_y;
++    s16 lookX = sControlInput->rel.stick_x;
++    if (FA_VIEW(FA_AIM)) {
++        lookX = Ootfa_LookAxis(lookX);
++        lookY = Ootfa_LookAxis(lookY);
++    }
+     if (FA_ENABLED(FA_INVERT)) lookY = -lookY;
+ 
+@@ -12446,5 +12459,5 @@
+         Math_SmoothStepToS(&this->actor.focus.rot.x, temp2, 14, 4000, 30);
+ 
+-        temp2 = sControlInput->rel.stick_x * -16.0f;
++        temp2 = lookX * -16.0f;
+         temp2 = CLAMP(temp2, -3000, 3000);
+         this->actor.focus.rot.y += temp2;
+@@ -12458,6 +12471,6 @@
+         temp1 = 19114;
+         temp2 = this->actor.focus.rot.y - this->actor.shape.rot.y;
+-        temp3 = ((sControlInput->rel.stick_x >= 0) ? 1 : -1) *
+-                (s32)((1.0f - Math_CosS(sControlInput->rel.stick_x * 200)) * -1500.0f);
++        temp3 = ((lookX >= 0) ? 1 : -1) *
++                (s32)((1.0f - Math_CosS(lookX * 200)) * -1500.0f);
+         temp2 += temp3;
+         this->actor.focus.rot.y = CLAMP(temp2, -temp1, temp1) + this->actor.shape.rot.y;
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -2837,5 +2837,9 @@
+             msgCtx->textboxColorAlphaTarget = 180;
+         } else {
+-            msgCtx->textboxColorAlphaTarget = 170;
++            if (FA_VIEW(FA_INK) && (textBoxType == TEXTBOX_TYPE_BLACK || textBoxType == TEXTBOX_TYPE_BLUE)) {
++                msgCtx->textboxColorAlphaTarget = 224;
++            } else {
++                msgCtx->textboxColorAlphaTarget = 170;
++            }
+         }
+         msgCtx->textboxColorAlphaCurrent = 0;
+@@ -4413,4 +4417,10 @@
+                     sOotfaV6Positions[msgCtx->textDrawPos].kind == OOTFA_V6_GLYPH) {
+                     msgCtx->textDrawPos++;
++                    // Holding R may expose another glyph, never a choice or control.
++                    if (FA_ENABLED(FA_FAST_TEXT) && CHECK_BTN_ALL(input->cur.button, BTN_R) &&
++                        msgCtx->textDrawPos < msgCtx->decodedTextLen && msgCtx->textDrawPos < OOTFA_V6_DECODED &&
++                        sOotfaV6Positions[msgCtx->textDrawPos].kind == OOTFA_V6_GLYPH) {
++                        msgCtx->textDrawPos++;
++                    }
+                 }
+                 if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&

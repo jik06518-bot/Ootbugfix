@@ -1,8 +1,15 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,36 @@
+@@ -230,4 +230,43 @@
          fflush(trace_file);
      }
++    if (frame % 10 == 0 && getenv("QA_VIEW")) {
++        uint32_t cam=observed_play+0x1e0;
++        uint32_t view=strtoul(getenv("QA_VIEW"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"camera\",\"frame\":%u,\"view\":%u,\"mode\":%u,\"setting\":%u,\"yaw\":%u,\"pos\":[%u,%u,%u,%u],\"fov\":%u}\n",
++                frame,debug_read8(view),debug_read16(cam+0x144),debug_read16(cam+0x142),current.player_yaw,
++                debug_read32(cam+0x50),debug_read32(cam+0x58),debug_read32(cam+0x5c),debug_read32(cam+0x64),debug_read32(cam+0xfc));
++    }
 +    if(frame%30==0 && getenv("QA_CHEATS")) {
 +        uint32_t addr=strtoul(getenv("QA_CHEATS"),NULL,16);
 +        uint32_t style=strtoul(getenv("QA_STYLE"),NULL,16);
@@ -37,7 +44,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +268,7 @@
+@@ -236,4 +275,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {

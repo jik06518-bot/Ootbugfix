@@ -21,6 +21,16 @@
 extern u16 gOotfaOptions;
 #define FA_ENABLED(flag) ((gOotfaOptions & (flag)) != 0)
 
+// Separate byte for the five settings on the View tab.
+#define FA_WIDE   (1 << 0)
+#define FA_STEADY (1 << 1)
+#define FA_AIM    (1 << 2)
+#define FA_CENTER (1 << 3)
+#define FA_INK    (1 << 4)
+#define FA_VIEW_DEFAULT (FA_CENTER | FA_INK)
+extern u8 gOotfaView;
+#define FA_VIEW(flag) ((gOotfaView & (flag)) != 0)
+
 // Temporary modifiers, outside both the SRAM header and save slots.
 extern u16 gOotfaCheats;
 extern u8 gOotfaOutfit;

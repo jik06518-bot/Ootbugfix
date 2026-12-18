@@ -3,6 +3,7 @@
 #include <assert.h>
 
 typedef int32_t s32;
+typedef int16_t s16;
 typedef uint32_t u32;
 typedef uint16_t u16;
 typedef uint8_t u8;
@@ -153,6 +154,33 @@ static void check_alarms(void) {
     }
 }
 
+static void check_view(void) {
+    u8 header[16] = {0};
+    for (int x=0; x<=127; ++x) {
+        int scaled = Ootfa_LookAxis(x);
+        assert(scaled == -Ootfa_LookAxis(-x) && scaled <= x);
+        if (x) assert(scaled >= Ootfa_LookAxis(x-1) && scaled > 0);
+        if (x>=64) assert(scaled == x);
+    }
+    for (int mode=0; mode<32; ++mode) {
+        gOotfaView = mode;
+        gOotfaOptions = FA_FAST_TEXT;
+        Ootfa_SaveOptions(header);
+        gOotfaView = 0;
+        assert(Ootfa_LoadOptions(header)==FA_FAST_TEXT && gOotfaView==mode);
+        for (int k=12; k<16; k++) {
+            for (int bit=1; bit<256; bit*=2) {
+                header[k] ^= bit;
+                assert(Ootfa_LoadOptions(header)==FA_DEFAULT && gOotfaView==FA_VIEW_DEFAULT);
+                header[k] ^= bit;
+            }
+        }
+    }
+    header[12] = 0xD6;
+    header[15] = 0xA9 ^ header[13] ^ header[14];
+    assert(Ootfa_LoadOptions(header)==FA_FAST_TEXT && gOotfaView==FA_VIEW_DEFAULT);
+}
+
 int main(void) {
     int limits[] = {99,200,500};
     for (int c=0; c<3; ++c) {
@@ -163,5 +191,6 @@ int main(void) {
     check_boots();
     check_shortcuts();
     check_alarms();
+    check_view();
     puts("Wallet limits, conditional boots, alert cadence and reset OK");
 }
