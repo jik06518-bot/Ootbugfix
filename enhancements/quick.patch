@@ -1,0 +1,39 @@
+--- a/src/code/z_construct.c
++++ b/src/code/z_construct.c
+@@ -201,14 +201,20 @@
+     R_ITEM_BTN_X(0) = B_BUTTON_X;
+ 
++    R_ITEM_ICON_X(0) = B_BUTTON_X;
++    R_ITEM_AMMO_X(0) = B_BUTTON_X + 2;
++
++    R_A_BTN_X = A_BUTTON_X;
++    R_A_ICON_X = A_BUTTON_X;
++
++    Ootfa_UpdateHUDPalette();
++}
++
++void Ootfa_UpdateHUDPalette(void) {
+     R_B_BTN_COLOR(0) = B_BUTTON_R;
+     R_B_BTN_COLOR(1) = B_BUTTON_G;
+     R_B_BTN_COLOR(2) = B_BUTTON_B;
+-
+-    R_ITEM_ICON_X(0) = B_BUTTON_X;
+-    R_ITEM_AMMO_X(0) = B_BUTTON_X + 2;
+-
+-    R_A_BTN_X = A_BUTTON_X;
+-    R_A_ICON_X = A_BUTTON_X;
+-
++    R_C_BTN_COLOR(0) = 255;
++    R_C_BTN_COLOR(1) = 160;
++    R_C_BTN_COLOR(2) = 0;
+     R_A_BTN_COLOR(0) = A_BUTTON_R;
+     R_A_BTN_COLOR(1) = A_BUTTON_G;
+--- a/src/code/z_sram.c
++++ b/src/code/z_sram.c
+@@ -1081,4 +1081,6 @@
+ 
+ void Sram_Alloc(GameState* gameState, SramContext* sramCtx) {
++    // Called on entering the title screen or file select.
++    Ootfa_RestoreOptions();
+     sramCtx->readBuff = GAME_STATE_ALLOC(gameState, SRAM_SIZE, "../z_sram.c", 1294);
+     ASSERT(sramCtx->readBuff != NULL, "sram->read_buff != NULL", "../z_sram.c", 1295);

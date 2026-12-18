@@ -45,5 +45,8 @@ extern u8 gOotfaBoxOpen;
 #define FA_RUN     (1 << 7)
 #define FA_CHEAT(flag) ((gOotfaCheats & (flag)) != 0)
 
+void Ootfa_UpdateHUDPalette(void);
+void Ootfa_KeepOptions(void);
+void Ootfa_RestoreOptions(void);
 void Ootfa_SaveOptions(u8* header);
 #endif

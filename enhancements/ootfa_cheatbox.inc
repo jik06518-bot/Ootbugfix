@@ -4,6 +4,32 @@
 
 static u8 sFaChoice;
 static s8 sFaLastAxis;
+static u8 sFaQuickTab;
+static const u16 sFaQuickFlags[] = {
+    FA_WIDE, FA_STEADY, FA_AIM, FA_CENTER, FA_INK, FA_INVERT, FA_FAST_TEXT, FA_ALARM_MASK, FA_CONTRAST,
+    FA_SHORTCUTS, FA_REPEAT, FA_PICKUP, FA_SHOP, FA_CLIMB, FA_PUSH, FA_SWIM, FA_HOOD, FA_HARD,
+};
+
+static s32 Ootfa_QuickValue(s32 index) {
+    if (index < 5) return FA_VIEW(sFaQuickFlags[index]);
+    if (index == 6) return FA_ENABLED(FA_FAST_TEXT) ? 12 : 10;
+    if (index == 7) return 9 + ((gOotfaOptions & FA_ALARM_MASK) >> 1);
+    return FA_ENABLED(sFaQuickFlags[index]);
+}
+
+static void Ootfa_QuickChange(s32 index, s32 reverse) {
+    u16 flag = sFaQuickFlags[index];
+    Ootfa_KeepOptions();
+    if (index < 5) {
+        gOotfaView ^= flag;
+    } else if (flag == FA_ALARM_MASK) {
+        s32 next = (Ootfa_QuickValue(index) - 9 + (reverse ? 2 : 1)) % 3;
+        gOotfaOptions = (gOotfaOptions & ~FA_ALARM_MASK) | (next << 1);
+    } else {
+        gOotfaOptions ^= flag;
+        if (flag == FA_CONTRAST) Ootfa_UpdateHUDPalette();
+    }
+}
 
 static s32 Ootfa_CheatInput(PauseContext* pause, Input* input) {
     u16 press = input->press.button;
@@ -17,18 +43,30 @@ static s32 Ootfa_CheatInput(PauseContext* pause, Input* input) {
     if (!gOotfaBoxOpen) {
         if (!(press & BTN_L)) return false;
         gOotfaBoxOpen = true;
+        sFaChoice = 0;
+        sFaQuickTab = 0;
         sFaLastAxis = axis;
     } else if (press & (BTN_B | BTN_L | BTN_START)) {
         gOotfaBoxOpen = false;
+    } else if (press & BTN_Z) {
+        sFaQuickTab = (sFaQuickTab + 1) % 3;
+        sFaChoice = 0;
     } else if (press & BTN_R) {
-        gOotfaCheats = 0;
-        gOotfaOutfit = 0;
+        if (sFaQuickTab == 0) {
+            gOotfaCheats = 0;
+            gOotfaOutfit = 0;
+        } else {
+            Ootfa_RestoreOptions();
+            Ootfa_UpdateHUDPalette();
+        }
     } else if ((press & BTN_DUP) || (axis > 0 && sFaLastAxis <= 0)) {
         sFaChoice = (sFaChoice + 8) % 9;
     } else if ((press & BTN_DDOWN) || (axis < 0 && sFaLastAxis >= 0)) {
         sFaChoice = (sFaChoice + 1) % 9;
     } else if (press & (BTN_A | BTN_DLEFT | BTN_DRIGHT)) {
-        if (sFaChoice == 8) {
+        if (sFaQuickTab != 0) {
+            Ootfa_QuickChange(9 * (sFaQuickTab - 1) + sFaChoice, press & BTN_DLEFT);
+        } else if (sFaChoice == 8) {
             gOotfaOutfit = (gOotfaOutfit + ((press & BTN_DLEFT) ? 6 : 1)) % 7;
         } else {
             gOotfaCheats ^= 1 << sFaChoice;
@@ -65,7 +103,7 @@ static Gfx* Ootfa_DrawCheats(Gfx* gfx) {
             gfx = Ootfa_Box(gfx, 36, y, 248, 18, 0x15304D);
         }
     }
-    if (gOotfaOutfit != 0) {
+    if (sFaQuickTab == 0 && gOotfaOutfit != 0) {
         gfx = Ootfa_Box(gfx, 48, 189, 12, 12, 0xF5FAFF);
         gfx = Ootfa_Box(gfx, 49, 190, 10, 10, swatch[gOotfaOutfit]);
     }
@@ -74,20 +112,21 @@ static Gfx* Ootfa_DrawCheats(Gfx* gfx) {
     gDPSetTextureFilter(gfx++, G_TF_POINT);
     gDPSetCombineLERP(gfx++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0,
                       0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
-    t = &sFaCheatTitle[0];
+    t = &sFaCheatTitle[sFaQuickTab ? sFaQuickTab + 1 : 0];
     gfx = Ootfa_Label(gfx, t, 274 - t->ink, 28, gold);
     gfx = Ootfa_Label(gfx, &sFaCheatTitle[1], 46, 28, 0xB9F5FF);
     for (i = 0; i < 9; ++i) {
         s32 value = i == 8 ? 2 + gOotfaOutfit : FA_CHEAT(1 << i);
-        t = &sFaCheatRows[i];
+        if (sFaQuickTab) value = Ootfa_QuickValue(9 * (sFaQuickTab - 1) + i);
+        t = &sFaCheatRows[9 * sFaQuickTab + i];
         gfx = Ootfa_Label(gfx, t, 271 - t->ink, 51 + 18 * i, 0xFFFFFF);
         t = &sFaCheatValues[value];
         gfx = Ootfa_Label(gfx, t, 94 - t->ink / 2, 51 + 18 * i,
                           sFaChoice == i ? gold : (value == 1 ? 0x83FFBF : 0xC8DDEC));
     }
-    for (i = 0; i < 3; i++) {
-        t = &sFaCheatHelp[i];
-        gfx = Ootfa_Label(gfx, t, 244 - i * 84 - t->ink / 2, 215, 0xB9F5FF);
+    for (i = 0; i < 4; i++) {
+        t = &sFaCheatHelp[i == 2 && sFaQuickTab ? 4 : i];
+        gfx = Ootfa_Label(gfx, t, 253 - i * 62 - t->ink / 2, 215, 0xB9F5FF);
     }
     return gfx;
 }

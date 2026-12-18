@@ -25,3 +25,24 @@ void Ootfa_SaveOptions(u8* header) {
 u16 gOotfaCheats;
 u8 gOotfaOutfit;
 u8 gOotfaBoxOpen;
+
+// Pause overrides last through scene/overlay reloads, never through file select.
+static u16 sFaOriginalOptions;
+static u8 sFaOriginalView;
+static u8 sFaTemporary;
+
+void Ootfa_KeepOptions(void) {
+    if (!sFaTemporary) {
+        sFaOriginalOptions = gOotfaOptions;
+        sFaOriginalView = gOotfaView;
+        sFaTemporary = 1;
+    }
+}
+
+void Ootfa_RestoreOptions(void) {
+    if (sFaTemporary) {
+        gOotfaOptions = sFaOriginalOptions;
+        gOotfaView = sFaOriginalView;
+        sFaTemporary = 0;
+    }
+}

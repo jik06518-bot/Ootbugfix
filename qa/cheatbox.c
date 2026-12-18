@@ -19,7 +19,7 @@ static struct {
 
 enum { PAUSE_STATE_MAIN=6, PAUSE_DEBUG_STATE_CLOSED=0, PAUSE_MAIN_STATE_IDLE=0,
        PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG=1, BTN_L=1, BTN_R=2, BTN_A=4, BTN_B=8,
-       BTN_START=16, BTN_DUP=32, BTN_DDOWN=64, BTN_DLEFT=128, BTN_DRIGHT=256 };
+       BTN_START=16, BTN_DUP=32, BTN_DDOWN=64, BTN_DLEFT=128, BTN_DRIGHT=256, BTN_Z=512 };
 enum { ITEM_DEKU_STICK, ITEM_DEKU_NUT, ITEM_BOW, ITEM_BOMBCHU, ITEM_SLINGSHOT,
        ITEM_DEKU_SEEDS, ITEM_BOMB, ITEM_MAGIC_BEAN, COUNT };
 static int ammo[COUNT];
@@ -29,6 +29,9 @@ static int ammo[COUNT];
 #define PRINTF(...) ((void)0)
 #define UNUSED
 #define UNUSED_NDEBUG
+
+static int paletteChanges;
+void Ootfa_UpdateHUDPalette(void) { paletteChanges++; }
 
 /* INSERT */
 
@@ -51,7 +54,27 @@ int main(void) {
     }
     for (int i=1; i<=7; ++i) assert(press(BTN_A) && gOotfaOutfit==i%7);
     assert(press(BTN_DLEFT) && gOotfaOutfit==6);
-    assert(press(BTN_B) && !gOotfaBoxOpen);
+    assert(press(BTN_Z) && sFaQuickTab==1 && !sFaChoice);
+    for (int page=1; page<=2; ++page) {
+        for (int i=0; i<9; ++i) {
+            int k=9*(page-1)+i;
+            int value=Ootfa_QuickValue(k);
+            assert(press(BTN_A) && value!=Ootfa_QuickValue(k));
+            assert(press(BTN_DLEFT) && value==Ootfa_QuickValue(k));
+            assert(press(BTN_DDOWN));
+        }
+        assert(press(BTN_A));
+        assert(press(BTN_Z));
+    }
+    assert(!sFaQuickTab && gOotfaOptions==(FA_DEFAULT ^ FA_SHORTCUTS) &&
+           gOotfaView==(FA_VIEW_DEFAULT ^ FA_WIDE));
+    assert(press(BTN_Z) && press(BTN_R));
+    assert(gOotfaOptions==FA_DEFAULT && gOotfaView==FA_VIEW_DEFAULT && paletteChanges==3);
+    assert(gOotfaCheats==255 && gOotfaOutfit==6);
+    assert(press(BTN_A) && press(BTN_B) && !gOotfaBoxOpen);
+    assert(gOotfaView==(FA_VIEW_DEFAULT ^ FA_WIDE));
+    Ootfa_RestoreOptions();
+    assert(gOotfaView==FA_VIEW_DEFAULT);
     Ootfa_SaveOptions(after);
     assert(!memcmp(before,after,16) && gOotfaCheats==255);
     gSaveContext.save.info.playerData.healthCapacity = 48;
@@ -72,5 +95,5 @@ int main(void) {
     gOotfaOptions |= FA_HARD;
     assert(Health_ChangeBy(NULL,-4) && gSaveContext.save.info.playerData.health==36);
     assert(!Health_ChangeBy(NULL,-32768) && !gSaveContext.save.info.playerData.health);
-    puts("Pause gates, eight flags, six colors, reset, header, health, wallet, ammo and damage OK");
+    puts("Pause gates, 18 temporary preferences, eight flags, six colors, reset, header, health, wallet, ammo and damage OK");
 }
