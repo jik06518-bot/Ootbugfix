@@ -1,0 +1,47 @@
+--- a/input.c
++++ b/input.c
+@@ -230,4 +230,36 @@
+         fflush(trace_file);
+     }
++    if(frame%30==0 && getenv("QA_CHEATS")) {
++        uint32_t addr=strtoul(getenv("QA_CHEATS"),NULL,16);
++        uint32_t style=strtoul(getenv("QA_STYLE"),NULL,16);
++        uint32_t active=strtoul(getenv("QA_OPEN"),NULL,16);
++        uint32_t flags=strtoul(getenv("QA_FLAGS"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"flags\",\"frame\":%u,\"cheats\":%u,\"look\":%u,\"open\":%u,\"options\":%u}\n",frame,debug_read16(addr),debug_read8(style),debug_read8(active),debug_read16(flags));
++    }
++    if (frame % 120 == 0) {
++        fprintf(trace_file,"{\"kind\":\"horse\",\"frame\":%u,\"scene\":%u,\"owned\":%u,\"state\":%u,\"age\":%u,\"boots\":%u}\n",
++            frame,current.scene, (debug_read16(fixture_save_context+0xed6)>>8)&1, debug_read16(fixture_save_context+0x13fa),debug_read32(fixture_save_context+4),debug_read16(fixture_save_context+0x70)>>12);
++    }
++    if(current.scene==99 && frame==5010 && current.player && current.mode==0 && getenv("RIDE")) {
++        uint32_t mount=debug_read32(current.player+0x430);
++        /* Stage only the run-up. The game must detect the exit and trigger the cutscene itself. */
++        if(mount>=0x80000400 && mount<0x803ff000 && debug_read16(mount)==20){
++           int side=atoi(getenv("RIDE"));
++           fprintf(trace_file,"{\"kind\":\"approach\",\"side\":%d}\n",side);
++           float coords[3]={side==1 ? 1220.0f : side==2 ? -1400.0f : 100.0f,0.0f,side==3 ? 1200.0f : 100.0f};
++           uint16_t yaw=side==1?16384:side==2?49152:0;
++           for(int i=0;i<2;++i){
++              uint32_t actor=i?mount:current.player;
++              for(int j=0;j<3;++j) {
++                uint32_t bits; memcpy(&bits,&coords[j],4);
++                debug_write32(actor+0x24+4*j,bits);
++                debug_write32(actor+8+4*j,bits);
++                debug_write32(actor+0x100+4*j,bits);
++              }
++              debug_write16(actor+0x32,yaw);debug_write16(actor+0xb6,yaw);
++           }
++           debug_write16(current.player+0x82c,yaw);
++        }
++    }
+     if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
+         current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
+@@ -236,4 +268,7 @@
+          * scene initialization. This is NOT a controller-only journey.
+          */
++        if (fixture_entrance == 0x4ce) {
++            debug_write16(fixture_save_context + 0x13FA, 0x8046);
++        }
+         debug_write16(observed_play + 0x11E1AU, (uint16_t)fixture_entrance);
+         debug_write8(observed_play + 0x11E5EU, 2); /* TRANS_TYPE_FADE_BLACK */

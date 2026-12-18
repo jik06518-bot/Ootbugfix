@@ -1,0 +1,113 @@
+"""Private, accelerated USA 1.2 Plus regression runs. Run from the project root."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+qa = Path(__file__).resolve().parent
+sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('test', choices=['box', *sides])
+parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
+parser.add_argument('linker', type=Path, help='matching Plus .map file')
+parser.add_argument('ref', type=Path, help='pinned OoTFA source')
+parser.add_argument('--rom', type=Path, default=Path('private/ootfa-us12-plus.z64'))
+parser.add_argument('--prefix', type=Path, default=Path('/usr'), help='Debian Mupen64Plus prefix')
+parser.add_argument('--small', action='store_true', help='disable Expansion Pak')
+args = parser.parse_args()
+sys.path.insert(0, str(args.ref/'scripts'))
+from emulator_fixture import configuration
+
+def word_swap(data):
+    return bytearray().join(data[i:i+4][::-1] for i in range(0,len(data),4))
+
+def prepare(data):
+    if len(data) != 32768:
+        raise ValueError('Expected 32 KiB Mupen64Plus SRAM')
+    buf = word_swap(data)
+    for n in (0, 3):
+        start = 0x20 + n*0x1450
+        slot = memoryview(buf)[start:start+0x1354]
+        def checksum():
+            return sum(struct.unpack('>2473H',slot[:0x1352])) & 65535
+        if slot[0x1C:0x22] != b'ZELDAZ' or checksum() != int.from_bytes(slot[0x1352:], 'big'):
+            raise ValueError('Expected valid first slot and backup')
+        struct.pack_into('>IIH', slot, 4, 0, 0, 0x71C0)  # adult, day, normal spawn
+        struct.pack_into('>H', slot, 0x66, 0x43)  # Temple of Time
+        slot[0x7B] = 8
+        struct.pack_into('>H', slot, 0x9C, 0x7102)
+        struct.pack_into('>H', slot, 0x70, 0x1102)
+        slot[0x68] = 0x3C
+        struct.pack_into('>H', slot, 0x1352, checksum())
+    return word_swap(buf)
+
+def verify(trace):
+    def events(kind):
+        return [r for r in trace if r['kind'] == kind]
+    states = events('horse')
+    if args.test == 'box':
+        flags = {r['frame']:(r['cheats'],r['look'],r['open']) for r in events('flags')}
+        for at, val in {2040:(0,0,0), 3660:(255,4,1), 3990:(255,4,0),
+                        4380:(255,4,1), 4470:(0,0,1), 4770:(0,0,0)}.items():
+            assert flags[at] == val, (at, flags[at])
+        assert [r['boots'] for r in states if r['frame'] in (2040,2160,2280,2400)] == [2,1,3,1]
+        assert any(r['frame'] > 4850 and r['text_id'] == 0x86E for r in events('observation'))
+    else:
+        side, entry = sides[args.test]
+        assert [r['entrance'] for r in events('injected_scene_transition')] == [0x4CE]
+        assert [r['side'] for r in events('approach')] == [side]
+        assert any(r['scene']==99 and not r['owned'] and not r['age'] and r['state']==0x8046 for r in states)
+        assert any(r['scene']==81 and r['owned'] and r['frame']>=6200 for r in states)
+        final = events('observation')[-1]
+        assert final['frame']>=6300 and final['scene']==81 and final['entrance']==entry
+        assert final['transition']==0 and (final['player_state'] & (1<<23))
+    print(args.test, 'passed', args.rom)
+
+if not __debug__:
+    raise RuntimeError('Assertions must be enabled')
+linker = args.linker.read_text()
+rom = args.rom.read_bytes()
+if rom[59:64] != b'CZLE\x02':
+    raise ValueError('Expected USA Rev 2')
+folder = Path(tempfile.mkdtemp(prefix='qa-',dir=Path('private').resolve()))
+print('Private results',folder,flush=True)
+save = folder/'data/mupen64plus/save'
+save.mkdir(parents=True)
+(folder/'config').mkdir()
+(save/('THE LEGEND OF ZELDA-'+hashlib.md5(rom).hexdigest()[:8].upper()+'.sra')).write_bytes(prepare(args.save.read_bytes()))
+shutil.copyfile(args.ref/'native/scripted_input.c',folder/'input.c')
+subprocess.run(['git','apply','--no-index',qa/'observer.patch'],cwd=folder,check=True)
+subprocess.run(['cc','-O2','-fPIC','-shared','input.c','-o','observer.so','-ldl'],cwd=folder,check=True)
+env = os.environ.copy()
+env.pop('RIDE',None)
+for key, name in [('CHEATS','gOotfaCheats'),('STYLE','gOotfaOutfit'),('OPEN','gOotfaBoxOpen'),('FLAGS','gOotfaOptions')]:
+    env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+name+r'\b',linker)[1]
+if args.test == 'box':
+    cfg = configuration(linker)
+    script, shots = 'cheat-box.txt', '2620,3670,3980,4360,4490,4770,4990,5230'
+else:
+    env['RIDE'] = str(sides[args.test][0])
+    cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=0x4CE)
+    script, shots = 'escape.txt', '4950,5040,5110,5160,5210,5260,5310,5410,5500,5650,5900,6100,6300'
+(folder/'scene.txt').write_text(cfg)
+lib = args.prefix/'lib/x86_64-linux-gnu'
+env.update(OOTFA_MEMORY_CONFIG=str(folder/'scene.txt'),OOTFA_MEMORY_TRACE=str(folder/'trace.jsonl'),
+           OOTFA_INPUT_SCRIPT=str(qa/script),OOTFA_FRAME_SHOTS=shots,SDL_VIDEODRIVER='offscreen',
+           XDG_DATA_HOME=str(folder/'data'),LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='2',
+           LD_LIBRARY_PATH=str(lib)+':'+env.get('LD_LIBRARY_PATH',''))
+with (folder/'log').open('w') as log:
+    subprocess.run([args.prefix/'games/mupen64plus','--corelib',lib/'libmupen64plus.so.2',
+                    '--configdir',folder/'config','--datadir',args.prefix/'share/games/mupen64plus',
+                    '--plugindir',lib/'mupen64plus','--gfx','mupen64plus-video-glide64mk2',
+                    '--input',folder/'observer.so','--audio','dummy','--emumode','2','--nospeedlimit',
+                    '--resolution','320x240','--set','Core[GbCameraVideoCaptureBackend1]=dummy',
+                    '--set','Core[DisableExtraMem]='+str(args.small),args.rom],
+                   env=env,stdout=log,stderr=subprocess.STDOUT,timeout=420,check=True)
+verify([json.loads(line) for line in (folder/'trace.jsonl').read_text().splitlines()])
