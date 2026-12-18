@@ -95,19 +95,25 @@ def verify(trace):
         scene, code = {'water': (5,4), 'heat': (97,8), 'magic': (85,2)}[args.test]
         assert codes[3150] == 0 and codes[4320] == code
         assert samples[4800]['scene'] == scene and samples[4800]['hp'] == 256
+        assert codes[5310] == 0 and samples[6360]['hp'] == 256
         if args.test == 'magic':
             assert samples[3150]['magic'] == 32
             for at in range(4320, 4891, 30):
                 r = samples[at]
                 assert r['state'] == 7 and r['magic'] == r['capacity'] == 48, r
+            assert samples[5670]['state'] == 7 and 0 < samples[5670]['magic'] < 48
+            assert samples[5760]['state'] == 0 and samples[5760]['magic'] == samples[6360]['magic']
         else:
             assert samples[3150]['timer'] == 4 and samples[3150]['seconds'] > samples[3240]['seconds']
             assert all(samples[at]['timer'] == 0 for at in range(4140, 4801, 30))
+            assert samples[5640]['timer'] == samples[5940]['timer'] == 4
+            assert samples[5940]['seconds'] < samples[5640]['seconds']
             if args.test == 'water':
+                assert samples[6360]['timer'] == 0
                 def depth(at):
                     return struct.unpack('>f', struct.pack('>I', samples[at]['depth']))[0]
-                assert [samples[at]['boots'] for at in (2880,3150,4320,4800)] == [1,2,2,1]
-                assert depth(2880) < 60 and depth(4320) > 130 and depth(4800) < 60
+                assert [samples[at]['boots'] for at in (2880,3150,4320,6360)] == [1,2,2,1]
+                assert depth(2880) < 60 and depth(4320) > 130 and depth(6360) < 60
     elif args.test in ('view','normal'):
         cameras = {r['frame']: r for r in events('camera')}
         enabled = args.test == 'view'
@@ -165,7 +171,7 @@ elif args.test == 'quick':
 elif args.test in entrances:
     env['QA_HAZARD'] = '1'
     cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=entrances[args.test])
-    script, shots = args.test+'.txt', '2070,2730,2900,3050,3300,3600,3900,4100,4400,4900'
+    script, shots = args.test+'.txt', '2070,2730,2900,3050,3300,3600,3900,4100,4400,4900,5190,5600,5900,6100,6490'
 elif args.test in ('view','normal'):
     cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=0x211)
     env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]
