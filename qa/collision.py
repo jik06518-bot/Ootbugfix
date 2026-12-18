@@ -53,7 +53,24 @@ static int idle(Player* this, int commonType) {
               '                }\n            }\n') + r'''
     return fidgetType;
 }
+typedef struct { float x,y,z; } Point;
+typedef struct { struct { struct { Point pos; } world; } actor; Point riderPos; } Mount;
+static void check_spawn(Point world) {
+    Mount horse = {0}, rider = {0};
+    Mount *rideActor = &horse, *this = &horse;
+    horse.actor.world.pos = world;
+    horse.riderPos = world;
+''' + between(horse,'    this->riderPos.x = 0.0f;', '    this->noInputTimer = 0;') + r'''
+    this = &rider;
+''' + between(player,'    this->actor.world.pos.x = rideActor->actor.world.pos.x + rideActor->riderPos.x;', '    this->yaw =') + r'''
+    assert(rider.actor.world.pos.x == world.x && rider.actor.world.pos.z == world.z);
+    assert(rider.actor.world.pos.y == world.y + 43.0f);
+}
 int main(void) {
+    check_spawn((Point){1220,0,100});
+    check_spawn((Point){-1400,0,100});
+    check_spawn((Point){100,0,1200});
+    check_spawn((Point){-2300,173,-2550});
     Collider parts[6] = {0};
     Collider *list[6] = {0};
     for (int i=0; i<6; i++) {
@@ -85,7 +102,7 @@ int main(void) {
     p.rightHandType=0;
     p.twoHands=1;
     assert(idle(&p,0)==FIDGET_SWORD_SWING_TWO_HAND && idle(&p,1)==-1);
-    puts("Wrapped door angles, collision-list reuse, item poses and spell preview guards OK");
+    puts("Saddle offset, wrapped door angles, collision-list reuse, item poses and spell preview guards OK");
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

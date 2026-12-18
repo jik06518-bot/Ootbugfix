@@ -1,0 +1,16 @@
+--- a/src/overlays/actors/ovl_En_Horse/z_en_horse.c
++++ b/src/overlays/actors/ovl_En_Horse/z_en_horse.c
+@@ -780,8 +780,11 @@
+     EnHorse_ClearDustFlags(&this->dustFlags);
+     R_EPONAS_SONG_PLAYED = false;
+-    this->riderPos = this->actor.world.pos;
++    // The player adds this offset to the horse's position before the first
++    // saddle transform is available. EnHorse_PostDraw also stores an offset.
++    this->riderPos.x = 0.0f;
++    this->riderPos.y = 70.0f;
++    this->riderPos.z = 0.0f;
+     this->noInputTimer = 0;
+     this->noInputTimerMax = 0;
+-    this->riderPos.y += 70.0f;
+ 
+     if (DREG(4) == 0) {
