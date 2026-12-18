@@ -1,0 +1,4 @@
+interface:
+  display_name: "OoTFA Regression"
+  short_description: "Verify Persian Rev 2 patches and emulator regressions"
+  default_prompt: "Use $ootfa-regression to verify my US Rev 2 patch and report what was tested."
