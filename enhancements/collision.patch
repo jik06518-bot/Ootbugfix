@@ -1,0 +1,128 @@
+--- a/src/code/z_camera.c
++++ b/src/code/z_camera.c
+@@ -424,6 +424,6 @@
+     to->pos.z = to->norm.z + toNewPos.z;
+ 
+-    //! @bug floorBgId is uninitialized if BgCheck_CameraLineTest1 returned true above
+-    return floorBgId + 1;
++    // Both the line hit and floor hit populate to->bgId.
++    return to->bgId + 1;
+ }
+ 
+@@ -703,6 +703,5 @@
+     bgCamIndex = WaterBox_GetBgCamIndex(&camera->play->colCtx, waterBox);
+ 
+-    //! @bug bgCamIndex = 0 is a valid index, should be (bgCamIndex < 0)
+-    if ((bgCamIndex <= 0) || (WaterBox_GetBgCamSetting(&camera->play->colCtx, waterBox) <= CAM_SET_NONE)) {
++    if ((bgCamIndex < 0) || (WaterBox_GetBgCamSetting(&camera->play->colCtx, waterBox) <= CAM_SET_NONE)) {
+         // no camera data index, or no CameraSettingType
+         return -2;
+@@ -7375,10 +7374,6 @@
+             camera->animState++;
+ 
+-            //! @bug The angle passed to ABS should be cast to s16.
+-            //! The lack of a cast means that a door which has an angle of around 0x8000 will calculate an incorrect
+-            //! angle and use an incorrect `targetYaw`.
+-            //! In-game, this means if the player opens a susceptible door at a slanted angle, the camera will not
+-            //! appear correctly on the other side after the player has walked through the door.
+-            rwData->targetYaw = ABS(playerPosRot->rot.y - referencePosRot.rot.y) >= 0x4000
++            // Use the short signed difference, including doors facing across the wrap.
++            rwData->targetYaw = ABS((s16)(playerPosRot->rot.y - referencePosRot.rot.y)) >= 0x4000
+                                     ? referencePosRot.rot.y - 0x7FFF
+                                     : referencePosRot.rot.y;
+--- a/src/overlays/actors/ovl_En_Horse/z_en_horse.c
++++ b/src/overlays/actors/ovl_En_Horse/z_en_horse.c
+@@ -3688,4 +3688,13 @@
+ }
+ 
++// Pause rendering can run several times before the collision lists reset.
++// Each list clears independently, so test the current registration, not a timer.
++static s32 Ootfa_HorseRegistered(Collider** entries, s32 count, Collider* horse) {
++    while (count > 0) {
++        if (entries[--count] == horse) return true;
++    }
++    return false;
++}
++
+ void EnHorse_PostDraw(Actor* thisx, PlayState* play, Skin* skin) {
+     EnHorse* this = (EnHorse*)thisx;
+@@ -3821,11 +3830,10 @@
+     }
+ 
+-    //! @bug Setting colliders in a draw function allows for duplicate entries to be added to their respective lists
+-    //! under certain conditions, like when pausing and unpausing the game.
+-    //! Actors will draw for a couple of frames between the pauses, but some important logic updates will not occur.
+-    //! In the case of OC, this can cause unwanted effects such as a very large amount of displacement being applied to
+-    //! a colliding actor.
+-    CollisionCheck_SetOC(play, &play->colChkCtx, &this->colliderJntSph.base);
+-    CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderJntSph.base);
++    if (!Ootfa_HorseRegistered(play->colChkCtx.colOC, play->colChkCtx.colOCCount, &this->colliderJntSph.base)) {
++        CollisionCheck_SetOC(play, &play->colChkCtx, &this->colliderJntSph.base);
++    }
++    if (!Ootfa_HorseRegistered(play->colChkCtx.colAC, play->colChkCtx.colACCount, &this->colliderJntSph.base)) {
++        CollisionCheck_SetAC(play, &play->colChkCtx, &this->colliderJntSph.base);
++    }
+ }
+ 
+--- a/src/overlays/actors/ovl_player_actor/z_player.c
++++ b/src/overlays/actors/ovl_player_actor/z_player.c
+@@ -5970,16 +5970,12 @@
+ 
+ void func_8083AF44(PlayState* play, Player* this, s32 magicSpell) {
++    // A competing magic operation can invalidate the preview after item selection.
++    // Avoid starting the spell animation or consuming a stale target on failure.
++    if (!Magic_RequestChange(play, sMagicSpellCosts[magicSpell], MAGIC_CONSUME_WAIT_PREVIEW)) {
++        func_8008EC70(this);
++        return;
++    }
+     Player_SetupActionPreserveItemAction(play, this, Player_Action_808507F4, 0);
+-
+     this->av1.actionVar1 = magicSpell - 3;
+-
+-    //! @bug `MAGIC_CONSUME_WAIT_PREVIEW` is not guaranteed to succeed.
+-    //! Ideally, the return value of `Magic_RequestChange` should be checked before allowing the process of
+-    //! using a spell to continue. If the magic state change request fails, `gSaveContext.magicTarget` will
+-    //! never be set correctly.
+-    //! When `MAGIC_STATE_CONSUME_SETUP` is set in `Player_Action_808507F4`, magic will eventually be
+-    //! consumed to a stale target value. If that stale target value is higher than the current
+-    //! magic value, it will be consumed to zero.
+-    Magic_RequestChange(play, sMagicSpellCosts[magicSpell], MAGIC_CONSUME_WAIT_PREVIEW);
+ 
+     LinkAnimation_PlayOnceSetSpeed(play, &this->skelAnime, &gPlayerAnim_link_magic_tame, 0.83f);
+@@ -8285,18 +8281,11 @@
+                     if (((commonType + FIDGET_SWORD_SWING != FIDGET_SWORD_SWING) &&
+                          (commonType + FIDGET_SWORD_SWING != FIDGET_ADJUST_SHIELD)) ||
+-                        ((this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD) &&
+-                         ((commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD) ||
+-                          (Player_GetMeleeWeaponHeld2(this) != 0)))) {
+-                        //! @bug It is possible for `FIDGET_ADJUST_SHIELD` to be used even if
+-                        //! a shield is not currently equipped. This is because of how being shieldless
+-                        //! is implemented. There is no sword-only model type, only
+-                        //! `PLAYER_MODELGROUP_SWORD_AND_SHIELD` exists. Therefore, the right hand type will be
+-                        //! `PLAYER_MODELTYPE_RH_SHIELD` if sword is in hand, even if no shield is equipped.
++                        ((commonType + FIDGET_SWORD_SWING == FIDGET_ADJUST_SHIELD) &&
++                         (this->rightHandType == PLAYER_MODELTYPE_RH_SHIELD) &&
++                         (this->currentShield != PLAYER_SHIELD_NONE)) ||
++                        ((commonType + FIDGET_SWORD_SWING == FIDGET_SWORD_SWING) &&
++                         (Player_GetMeleeWeaponHeld2(this) != 0))) {
+                         if ((commonType + FIDGET_SWORD_SWING == FIDGET_SWORD_SWING) &&
+                             Player_HoldsTwoHandedWeapon(this)) {
+-                            //! @bug This code is unreachable.
+-                            //! The check above groups the `Player_GetMeleeWeaponHeld2` check and
+-                            //! `PLAYER_MODELTYPE_RH_SHIELD` conditions together, meaning sword and shield must be
+-                            //! in hand. However shield is not in hand when using a two handed melee weapon.
+                             commonType = FIDGET_SWORD_SWING_TWO_HAND - FIDGET_SWORD_SWING;
+                         }
+@@ -13102,9 +13091,7 @@
+         sp24.y = this->actor.world.pos.y + 20.0f;
+         sp24.z = this->actor.world.pos.z;
+-        if (BgCheck_EntityRaycastDown3(&play->colCtx, &groundPoly, &bgId, &sp24) != 0.0f) {
+-            //! @bug should use `SurfaceType_GetSfxOffset` instead of `SurfaceType_GetMaterial`.
+-            // Most material and sfxOffsets share identical enum values,
+-            // so this will mostly result in the correct sfx played, but not in all cases, such as carpet and ice.
+-            this->floorSfxOffset = SurfaceType_GetMaterial(&play->colCtx, groundPoly, bgId);
++        if (BgCheck_EntityRaycastDown3(&play->colCtx, &groundPoly, &bgId, &sp24) > BGCHECK_Y_MIN &&
++            groundPoly != NULL) {
++            this->floorSfxOffset = SurfaceType_GetSfxOffset(&play->colCtx, groundPoly, bgId);
+             Player_PlayLandingSfx(this);
+         }

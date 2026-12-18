@@ -6,7 +6,7 @@ flips=${3:?Flips executable}
 python="$tree/.venv/bin/python"
 export PYTHONPATH="$ref/src"
 "$python" -m unittest -q
-for check in comfort cheatbox stability; do "$python" "qa/$check.py" "$tree"; done
+for check in comfort cheatbox stability collision; do "$python" "qa/$check.py" "$tree"; done
 "$python" qa/runtime.py "$tree" "$ref"
 "$python" qa/forest.py "$ref"
 tmp=$(mktemp -d private/check.XXXXXXXX)
