@@ -1,0 +1,75 @@
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -323,2 +323,4 @@
++#include "ootfa_wheel.inc"
++
+ void Play_Init(GameState* thisx) {
+     PlayState* this = (PlayState*)thisx;
+@@ -334,2 +336,3 @@
+
++    sWheelHold = 0;
+     if (gSaveContext.save.entranceIndex == ENTR_LOAD_OPENING) {
+@@ -1165,2 +1168,6 @@
+-        Interface_Draw(this);
++        if (sWheelHold == WHEEL_OPEN) {
++            Wheel_Draw(this);
++        } else {
++            Interface_Draw(this);
++        }
+     }
+@@ -1479,3 +1486,5 @@
+-        Play_Update(this);
++        if (!Wheel_Input(this)) {
++            Play_Update(this);
++        }
+     }
+
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -834,6 +834,14 @@
+                       ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+
+-    gDPSetPrimColor(gfx++, 0, 0, sIconPrimR, sIconPrimG, sIconPrimB, 255);
+-    gDPSetEnvColor(gfx++, sIconEnvR, sIconEnvG, sIconEnvB, 255);
++    if (FA_ENABLED(FA_CONTRAST) && msgCtx->msgMode == MSGMODE_TEXT_DONE &&
++        (msgCtx->textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE ||
++         msgCtx->textboxEndType == TEXTBOX_ENDTYPE_3_CHOICE)) {
++        // Keep the original cursor geometry, Persian row positions and confirmation logic.
++        gDPSetPrimColor(gfx++, 0, 0, 255, 232, 117, 255);
++        gDPSetEnvColor(gfx++, 52, 23, 7, 255);
++    } else {
++        gDPSetPrimColor(gfx++, 0, 0, sIconPrimR, sIconPrimG, sIconPrimB, 255);
++        gDPSetEnvColor(gfx++, sIconEnvR, sIconEnvG, sIconEnvB, 255);
++    }
+
+     gDPLoadTextureBlock_4b(gfx++, iconTexture, G_IM_FMT_I, FONT_CHAR_TEX_WIDTH, FONT_CHAR_TEX_HEIGHT, 0,
+--- a/src/overlays/misc/ovl_kaleido_scope/ootfa_cheatbox.inc
++++ b/src/overlays/misc/ovl_kaleido_scope/ootfa_cheatbox.inc
+@@ -61,6 +61,6 @@
+     } else if (press & (BTN_B | BTN_L | BTN_START)) {
+         gOotfaBoxOpen = false;
+-    } else if (press & BTN_Z) {
+-        sFaQuickTab = (sFaQuickTab + 1) % 4;
++    } else if (press & (BTN_Z | BTN_CLEFT | BTN_CRIGHT)) {
++        sFaQuickTab = (sFaQuickTab + ((press & BTN_CRIGHT) ? 3 : 1)) % 4;
+         sFaChoice = 0;
+     } else if (press & BTN_R) {
+@@ -112,4 +112,10 @@
+     gfx = Ootfa_Box(gfx, 30, 16, 260, 208, 0x07152C);
+     gfx = Ootfa_Box(gfx, 36, 39, 248, 1, 0x476A85);
++    // Four right-to-left page marks. Shape as well as color shows the current tab.
++    for (i = 0; i < 4; ++i) {
++        s32 active = sFaQuickTab == i;
++        gfx = Ootfa_Box(gfx, 228 - 62*i, active ? 37 : 38, 48, active ? 3 : 2,
++                        active ? gold : 0x537387);
++    }
+     for (i = 0; i < rows; ++i) {
+         s32 y = 42 + i * 18;
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_map.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_map.c
+@@ -921,4 +921,4 @@
+         gDPSetCombineLERP(POLY_OPA_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+                           PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+-        gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 150, 255, 255, pauseCtx->alpha);
++        gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 90, 44, 17, pauseCtx->alpha);
+         gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);

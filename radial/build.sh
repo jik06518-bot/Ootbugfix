@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build the private wheel variant from a clean, prepared Plus tree.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+source_tree=$(realpath "${1:?Plus tree after enable_plus.py}")
+ref=$(realpath "${2:?pinned Persian source}")
+flips=$(realpath "${3:?Flips executable}")
+cd "$repo"
+py="$source_tree/.venv/bin/python"
+export PYTHONPATH="$repo:$ref/src"
+work="$repo/private/wheel"
+mkdir -p "$work/private"
+for version in us10 us12; do
+    test -f "$repo/private/$version.z64"
+    if [[ ! "$work/private/$version.z64" -ef "$repo/private/$version.z64" ]]; then
+        ln -s "$repo/private/$version.z64" "$work/private/$version.z64"
+    fi
+done
+# Do not overwrite another build or mix two trees.
+tree="$work/tree"
+mkdir "$tree"
+trap 'rm -rf -- "$tree"' EXIT
+cp -a --reflink=auto "$source_tree/." "$tree/"
+git -C "$tree" apply --no-index "$repo/extras/field.patch" "$repo/radial/hooks.patch"
+cp radial/ootfa_wheel.inc "$tree/src/code/"
+"$py" -c 'from radial.art import generate; from pathlib import Path; import sys
+generate(Path(sys.argv[1]),Path(sys.argv[2]))' "$tree/src/code/ootfa_wheel_art.inc" "$ref"
+make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0
+# The base packager validates the Plus source stack independently.
+git -C "$tree" apply --no-index -R "$repo/radial/hooks.patch" "$repo/extras/field.patch"
+(cd "$work" && "$py" "$repo/package12.py" "$tree" "$ref" --plus)
+cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/wheel.map"
+"$py" -m radial.pack "$ref" "$flips"

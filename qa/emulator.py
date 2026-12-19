@@ -18,7 +18,7 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -52,6 +52,11 @@ def prepare(data):
         struct.pack_into('>H', slot, 0x9C, 0x7102)
         struct.pack_into('>H', slot, 0x70, 0x1102)
         slot[0x68] = 0x3C
+        if args.test == 'wheel':
+            # Bow / nuts / bombs. The first two bottles have identical contents.
+            slot[0x69:0x6F] = bytes([3,1,2,3,1,2])
+            slot[0x74:0x8C] = bytes([0xff,1,2,3,4,5,0xff,8,9,11,12,13,
+                                     0xff,15,0xff,17,18,19,20,20,21,24,45,0xff])
         if args.test in entrances:
             struct.pack_into('>HH', slot, 0x2E, 0x100, 0x100)  # 16 hearts
             if args.test == 'magic':
@@ -71,6 +76,22 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'wheel':
+        samples = {e['frame']:e for e in events('wheel')}
+        assert [r['entrance'] for r in events('injected_scene_transition')] == [0xCD]
+        for a,b in [(2310,2370),(2550,2640),(3930,3990),(4170,4230)]:
+            assert samples[a]['ticks'] == samples[b]['ticks'], (a,b)
+        assert samples[2640]['ticks'] < samples[2730]['ticks']
+        assert samples[4230]['ticks'] < samples[4320]['ticks']
+        # The Temple forbids bombs. Equip a bottle on C-right, cancel with B,
+        # release at neutral, then equip bombs and ocarina in Hyrule Field.
+        for at,buttons,slots in [(2220,0x3c030102,0x030102), (2430,0x3c030102,0x030102),
+                                 (2730,0x3c030114,0x030112), (3000,0x3c030114,0x030112),
+                                 (3150,0x3c030114,0x030112), (4080,0x3c030214,0x030212),
+                                 (4320,0x3c080214,0x070212)]:
+            assert (samples[at]['buttons'],samples[at]['slots']) == (buttons,slots), (at,samples[at])
+        flags = {r['frame']:(r['cheats'],r['open']) for r in events('flags')}
+        assert all(flags[at] == (0,1) for at in (4680,4770,4890))
     elif args.test == 'box':
         flags = {r['frame']:(r['cheats'],r['look'],r['open']) for r in events('flags')}
         for at, val in {2040:(0,0,0), 3660:(255,4,1), 3990:(255,4,0),
@@ -175,6 +196,10 @@ elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
     script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
+elif args.test == 'wheel':
+    cfg = configuration(linker, window=(3220,3510), source_scene=0x43, entrance=0xCD)
+    env['QA_WHEEL'] = '1'
+    script, shots = 'wheel.txt', '2210,2290,2350,2430,2500,2590,2650,2760,2880,3000,3110,3820,3980,4080,4210,4310,4680,4780,4920'
 elif args.test == 'quick':
     cfg = configuration(linker)
     env['QA_VIEW'] = re.search(r'0x([0-9a-f]+) +gOotfaView\b',linker)[1]

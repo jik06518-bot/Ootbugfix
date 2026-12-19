@@ -1,8 +1,13 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,54 @@
+@@ -230,4 +230,59 @@
          fflush(trace_file);
      }
++    if (frame % 30 == 0 && getenv("QA_WHEEL") && observed_play && current.player) {
++        uint32_t s=fixture_save_context;
++        fprintf(trace_file,"{\"kind\":\"wheel\",\"frame\":%u,\"ticks\":%u,\"buttons\":%u,\"slots\":%u}\n",
++                frame,debug_read32(observed_play+0x11DE4),debug_read32(s+0x68),debug_read32(s+0x6C)>>8);
++    }
 +    if (frame % 30 == 0 && getenv("QA_HAZARD") && current.player >= 0x80000400 && current.player < 0x80400000) {
 +        uint32_t save=fixture_save_context;
 +        fprintf(trace_file,"{\"kind\":\"status\",\"frame\":%u,\"timer\":%u,\"seconds\":%u,\"magic\":%u,\"state\":%u,\"capacity\":%u,\"depth\":%u,\"y\":%u,\"boots\":%u,\"hp\":%u,\"mode\":%u,\"scene\":%u}\n",
@@ -55,7 +60,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +286,7 @@
+@@ -236,4 +291,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {
