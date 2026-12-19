@@ -41,7 +41,6 @@
 - [ ] ۶۶. راهنمای تصویری سنگ‌های شیکا در 3DS. معادل سبک پیشنهادی، سه سطح راهنمای فارسی از اشارهٔ کوچک تا راه‌حل با درخواست بازیکن است.
 - [ ] ۶۷. حالت Boss Challenge با انتخاب دوبارهٔ باس شکست‌خورده، زمان‌سنج و نبردهای پیاپی در وضعیت تمرینی جدا از سیو اصلی.
 - [ ] ۶۸. موجودی و نقشه روی صفحهٔ لمسی 3DS. معادل تک‌صفحه‌ای پیشنهادی، نقشهٔ کوچک تعاملی با فهرست طبقات و راهنمای علائم است.
-- [ ] ۶۹. نشانه‌گیری و نگاه با ژیروسکوپ 3DS. روی دستهٔ اصلی N64 این حسگر وجود ندارد. امکان تبدیل حرکت به آنالوگ فقط در شبیه‌ساز و دستهٔ سازگار بررسی شود.
 - [ ] ۷۰. Master Quest آینه‌ای با سختی بیشتر، به‌عنوان پروژهٔ جدا. به بررسی داده‌های مراحل، مجوز، دوربین، برخوردها و راست‌چین نیاز دارد.
 
 ## ایده‌های تکمیلی
@@ -56,7 +55,7 @@
 ## منابع بررسی‌شده
 
 - [گفت‌وگوی نینتندو با تیم بازسازی دربارهٔ معبد آب و چکمه‌ها](https://iwataasks.nintendo.com/interviews/3ds/zelda-ocarina-of-time/3/2/) و [راهنماهای تصویری](https://iwataasks.nintendo.com/interviews/3ds/zelda-ocarina-of-time/3/5/)
-- [مرور تفاوت‌های 3DS، ژیروسکوپ، نبرد باس‌ها و Master Quest](https://en.wikipedia.org/wiki/The_Legend_of_Zelda:_Ocarina_of_Time_3D#Gameplay)
+- [مرور تفاوت‌های 3DS، نبرد باس‌ها و Master Quest](https://en.wikipedia.org/wiki/The_Legend_of_Zelda:_Ocarina_of_Time_3D#Gameplay)
 - در Ship of Harkinian کدهای [منوی توقف](https://github.com/HarbourMasters/Shipwright/blob/bc1cc0405ed10f12967b0753403eeb1a66d1ddbf/soh/soh/Enhancements/TimeSavers/FasterPauseMenu.cpp)، [جغد](https://github.com/HarbourMasters/Shipwright/blob/bc1cc0405ed10f12967b0753403eeb1a66d1ddbf/soh/soh/Enhancements/Text/BetterOwl.cpp)، [برداشتن ابزار](https://github.com/HarbourMasters/Shipwright/blob/bc1cc0405ed10f12967b0753403eeb1a66d1ddbf/soh/soh/Enhancements/Items/ItemUnequip.cpp) و [هدف‌گیری و ذخیره](https://github.com/HarbourMasters/Shipwright/tree/bc1cc0405ed10f12967b0753403eeb1a66d1ddbf/soh/soh/Enhancements/QoL) بررسی شد. قابلیت‌ها برای N64 باید مستقل پیاده شوند.
 - [سورس N64](https://github.com/zeldaret/oot/tree/9c488d1fc73b1706eeabaf6cda76798161ca1ede) و [پروژهٔ فارسی](https://github.com/Haj-amirreza/ootfa-translation) مبنای کنترل ورودی، چیدمان و متن هستند.
 

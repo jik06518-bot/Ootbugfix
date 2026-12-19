@@ -58,7 +58,7 @@ footer{gap:5px}button{font-size:14px;padding:.45em .7em}.tools{gap:6px}
 <main>
 <header>
 <div><h1><span>✦</span> دفترچهٔ سفر فارسی</h1><p>نمونهٔ ورق‌خور برای انتخاب ارتقاهای نسخهٔ ۱٫۲</p></div>
-<small><mark>۱۱۸ گزینه</mark>  ·  ۴۲ پیشنهاد تازه</small>
+<small><mark>۱۱۷ گزینه</mark>  ·  ۴۲ پیشنهاد تازه</small>
 </header>
 <select id="binding" aria-label="فهرست فصل‌ها"></select>
 <div id="frame">

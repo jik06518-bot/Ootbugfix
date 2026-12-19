@@ -34,7 +34,7 @@ def build(font, out):
     more = list(chapters(ROOT/'radial/IDEAS.md'))
     latest = list(chapters(HERE/'PLAN.md'))
     ordered = original + more + latest
-    if [n for title,rows in ordered for n,text in rows] != list(range(1,119)):
+    if [n for title,rows in ordered for n,text in rows] != [i for i in range(1,119) if i != 69]:
         raise ValueError('Missing or duplicated entry')
     plan = (HERE/'PLAN.md').read_text()
     refs = re.findall(r'\[([^\]]+)\]\((https://www.nintendo.com/[^)]+)\)',plan)
@@ -55,7 +55,7 @@ def build(font, out):
     html = html.replace('@@LICENSE@@',(ROOT/'OFL-Vazirmatn.txt').read_text())
     out.mkdir(exist_ok=True, parents=True)
     (out/'ootfa-book-fa.html').write_text(html,encoding='utf-8')
-    (out/'ootfa-118-fa.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    (out/'ootfa-117-fa.txt').write_text('\n'.join(lines)+'\n',encoding='utf-8')
 
 
 if __name__ == '__main__':
