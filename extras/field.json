@@ -1,0 +1,16 @@
+{
+  "sha256": "85c428025e558d3b5e1dcd8885b409dadfeff7d7e25ee41bbea21a48e0eb2fc6",
+  "size": 33947648,
+  "patches": {
+    "ootfa-us12-field-addon.bps": {
+      "source": "190e3124a5cb67530eeac13f7eaa6206e432cf66476fd96609fc09a912231d3d",
+      "sha256": "0c6582a956d9f9033d3e796c1276e2d25ffd25cfa250aa4f2a1dbd3d2a220171",
+      "size": 1288400
+    },
+    "ootfa-us12-field.bps": {
+      "source": "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d",
+      "sha256": "9098a746f5ccf88540aabc75e4bd0956a030ef9fe73214856fedc6e2226e03a8",
+      "size": 3420611
+    }
+  }
+}
