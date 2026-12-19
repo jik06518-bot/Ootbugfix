@@ -1,0 +1,185 @@
+--- a/src/code/z_actor.c
++++ b/src/code/z_actor.c
+@@ -1920,6 +1920,14 @@
+ }
+
++// Visual cue for controllers without rumble. The native distance and
++// player vibration logic remain independent of this one-frame marker.
++u32 gOotfaSecretTick;
++
+ void Actor_SetClosestSecretDistance(Actor* actor, PlayState* play) {
+     Player* player = GET_PLAYER(play);
++
++    if (actor->xyzDistToPlayerSq < 40000.0f) {
++        gOotfaSecretTick = play->gameplayFrames + 1;
++    }
+
+     if (actor->xyzDistToPlayerSq < player->closestSecretDistSq) {
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -3234,4 +3234,25 @@
+ }
+
++extern u32 gOotfaSecretTick;
++
++static const u64 sOotfaStoneIcon[] = {
++    0x0000000000000000ULL, 0x0000000000000000ULL,
++    0x0000000000000000ULL, 0x0000000000000000ULL,
++    0x0000B90000000000ULL, 0x0000000000B90000ULL,
++    0x00FF00000000B97FULL, 0x7FB900000000FF00ULL,
++    0x00FF0000B9007F7FULL, 0x7F7F00B90000FF00ULL,
++    0xFF0000FF00007FFFULL, 0xFF7F0000FF0000FFULL,
++    0xFF0000FF007FFFFFULL, 0xFFFF7F00FF0000FFULL,
++    0xFF0000FF007FFFFFULL, 0xFFFF7F00FF0000FFULL,
++    0xFF0000FF007FFFFFULL, 0xFFFF7F00FF0000FFULL,
++    0xFF0000FF007FFFFFULL, 0xFFFF7F00FF0000FFULL,
++    0xFF0000FF00007FFFULL, 0xFF7F0000FF0000FFULL,
++    0x00FF0000B9007F7FULL, 0x7F7F00B90000FF00ULL,
++    0x00FF00000000B97FULL, 0x7FB900000000FF00ULL,
++    0x0000B90000000000ULL, 0x0000000000B90000ULL,
++    0x0000000000000000ULL, 0x0000000000000000ULL,
++    0x0000000000000000ULL, 0x0000000000000000ULL,
++};
++
+ void Interface_Draw(PlayState* play) {
+     static s16 magicArrowEffectsR[] = { 255, 100, 255 };
+@@ -3265,4 +3286,6 @@
+     s16 timerId;
+     s32 dim;
++    s32 wallet;
++    s32 shown;
+     u16 savedB, savedLeft, savedDown, savedRight;
+
+@@ -3281,7 +3304,35 @@
+         Gfx_SetupDL_39Overlay(play->state.gfxCtx);
+
+-        // Rupee Icon
+-        gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 200, 255, 100, interfaceCtx->magicAlpha);
+-        gDPSetEnvColor(OVERLAY_DISP++, 0, 80, 0, 255);
++        // The small-key row above the wallet is reserved in dungeons.
++        if (interfaceCtx->magicAlpha && pauseCtx->state == PAUSE_STATE_OFF &&
++            play->csCtx.state == CS_STATE_IDLE && !play->transitionTrigger &&
++            (gOotfaSecretTick == play->gameplayFrames + 1) && CHECK_QUEST_ITEM(QUEST_STONE_OF_AGONY)) {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 232, 124, interfaceCtx->magicAlpha);
++            gDPSetEnvColor(OVERLAY_DISP++, 87, 38, 4, 255);
++            OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, (u8*)sOotfaStoneIcon, 16, 16,
++                                         10, 206, 16, 16, 1 << 10, 1 << 10);
++            gDPPipeSync(OVERLAY_DISP++);
++        }
++
++        wallet = CUR_UPG_VALUE(UPG_WALLET);
++        if ((u32)wallet > 2) {
++            wallet = 2;
++        }
++        shown = gSaveContext.save.info.playerData.rupees;
++        if (shown < 0) {
++            shown = 0;
++        } else if (shown > 999) {
++            shown = 999;
++        }
++        if (wallet == 0) {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 200, 255, 100, interfaceCtx->magicAlpha);
++            gDPSetEnvColor(OVERLAY_DISP++, 0, 80, 0, 255);
++        } else if (wallet == 1) {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 150, 225, 255, interfaceCtx->magicAlpha);
++            gDPSetEnvColor(OVERLAY_DISP++, 4, 48, 164, 255);
++        } else {
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 163, 133, interfaceCtx->magicAlpha);
++            gDPSetEnvColor(OVERLAY_DISP++, 150, 15, 30, 255);
++        }
+         OVERLAY_DISP = Gfx_TextureIA8(OVERLAY_DISP, gRupeeCounterIconTex, 16, 16, 26, 206, 16, 16, 1 << 10, 1 << 10);
+
+@@ -3345,10 +3396,10 @@
+         gDPPipeSync(OVERLAY_DISP++);
+
+-        if (gSaveContext.save.info.playerData.rupees == CUR_CAPACITY(UPG_WALLET)) {
++        if (shown == CAPACITY(UPG_WALLET, wallet)) {
+             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 120, 255, 0, interfaceCtx->magicAlpha);
+-        } else if (gSaveContext.save.info.playerData.rupees != 0) {
++        } else if (shown != 0) {
+             gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 255, 255, 255, interfaceCtx->magicAlpha);
+         } else {
+-            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 100, 100, 100, interfaceCtx->magicAlpha);
++            gDPSetPrimColor(OVERLAY_DISP++, 0, 0, 179, 179, 179, interfaceCtx->magicAlpha);
+         }
+
+@@ -3357,9 +3408,5 @@
+
+         interfaceCtx->counterDigits[0] = interfaceCtx->counterDigits[1] = 0;
+-        interfaceCtx->counterDigits[2] = gSaveContext.save.info.playerData.rupees;
+-
+-        if ((interfaceCtx->counterDigits[2] > 9999) || (interfaceCtx->counterDigits[2] < 0)) {
+-            interfaceCtx->counterDigits[2] &= 0xDDD;
+-        }
++        interfaceCtx->counterDigits[2] = shown;
+
+         while (interfaceCtx->counterDigits[2] >= 100) {
+@@ -3373,6 +3420,6 @@
+         }
+
+-        svar2 = rupeeDigitsFirst[CUR_UPG_VALUE(UPG_WALLET)];
+-        svar4 = rupeeDigitsCount[CUR_UPG_VALUE(UPG_WALLET)];
++        svar2 = rupeeDigitsFirst[wallet];
++        svar4 = rupeeDigitsCount[wallet];
+
+         for (svar1 = 0, svar3 = 42; svar1 < svar4; svar1++, svar2++, svar3 += 8) {
+--- a/src/overlays/actors/ovl_En_Si/z_en_si.c
++++ b/src/overlays/actors/ovl_En_Si/z_en_si.c
+@@ -6,4 +6,5 @@
+
+ #include "z_en_si.h"
++#include "ootfa_settings.h"
+
+ #include "sequence.h"
+@@ -86,6 +87,22 @@
+ }
+
++static void Ootfa_CollectToken(EnSi* this, PlayState* play) {
++    s32 count;
++
++    Item_Give(play, ITEM_SKULL_TOKEN);
++    count = gSaveContext.save.info.inventory.gsTokens;
++    Audio_PlayFanfare(NA_BGM_SMALL_ITEM_GET);
++    if (FA_ENABLED(FA_PICKUP) && count > 1 && count < 100 && (count % 10) != 0) {
++        // Commit before returning control, including hookshot / boomerang pickups.
++        SET_GS_FLAGS(PARAMS_GET_S(this->actor.params, 8, 5), PARAMS_GET_S(this->actor.params, 0, 8));
++        Actor_Kill(&this->actor);
++        return;
++    }
++    GET_PLAYER(play)->actor.freezeTimer = 10;
++    Message_StartTextbox(play, 0xB4, NULL);
++    this->actionFunc = func_80AFB950;
++}
++
+ void func_80AFB768(EnSi* this, PlayState* play) {
+-    Player* player = GET_PLAYER(play);
+
+     if (ACTOR_FLAGS_CHECK_ALL(&this->actor, ACTOR_FLAG_HOOKSHOT_ATTACHED)) {
+@@ -101,9 +118,5 @@
+             if (this->collider.base.ocFlags2 & OC2_HIT_PLAYER) {
+                 this->collider.base.ocFlags2 &= ~OC2_HIT_PLAYER;
+-                Item_Give(play, ITEM_SKULL_TOKEN);
+-                player->actor.freezeTimer = 10;
+-                Message_StartTextbox(play, 0xB4, NULL);
+-                Audio_PlayFanfare(NA_BGM_SMALL_ITEM_GET);
+-                this->actionFunc = func_80AFB950;
++                Ootfa_CollectToken(this, play);
+             } else {
+                 Collider_UpdateCylinder(&this->actor, &this->collider);
+@@ -116,5 +129,4 @@
+
+ void func_80AFB89C(EnSi* this, PlayState* play) {
+-    Player* player = GET_PLAYER(play);
+
+     Math_SmoothStepToF(&this->actor.scale.x, 0.25f, 0.4f, 1.0f, 0.0f);
+@@ -123,9 +135,5 @@
+
+     if (!ACTOR_FLAGS_CHECK_ALL(&this->actor, ACTOR_FLAG_HOOKSHOT_ATTACHED)) {
+-        Item_Give(play, ITEM_SKULL_TOKEN);
+-        player->actor.freezeTimer = 10;
+-        Message_StartTextbox(play, 0xB4, NULL);
+-        Audio_PlayFanfare(NA_BGM_SMALL_ITEM_GET);
+-        this->actionFunc = func_80AFB950;
++        Ootfa_CollectToken(this, play);
+     }
+ }

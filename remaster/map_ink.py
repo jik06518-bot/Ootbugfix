@@ -4,6 +4,8 @@ import hashlib
 INK = bytes.fromhex('5a2c11')
 # Exact, decompressed ovl_kaleido_scope hashes for Persian 1.0, 1.2 and 1.2 Plus.
 OVERLAYS = {
+    # Field additions (USA 1.2) change code relocation targets.
+    '6f3cc2cc8250011ae365a37c2a1bb4eafffcf51bdc23ddce61b4e3c532d79c09': 0xB018,
     '08939accfbbe28e04c3b9992139cdbb26c9f220322e7b7877e8e52520ad49ee8': 0xAFB8,
     '0ec1b196637e9ea168119cf101daa111a6ff171916a59e8fed28d5583bd8e52b': 0xAFB8,
     'b72787efcc48ccd5fcfa29308be2f613ee42ef2751da4c5509e271a7c75cbfd4': 0xB018,

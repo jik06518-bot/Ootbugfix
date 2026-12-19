@@ -64,6 +64,11 @@ def remaster(rom, revision, tree, ref):
         raise ValueError(f'Expected the pinned Persian US {revision} build')
     rename = revision == '10'
     rom = map_ink.apply(rom, table, plus=not rename, forest_ref=ref if rename else None)
+    return pack_models(rom, table, tree, ref, rename)
+
+
+def pack_models(rom, table, tree, ref, rename):
+    """Pack native graphics after validating the exact input and applying the map palette."""
     entries = read_dma_table(rom,table)
     out = bytearray(rom)
     objects = banks(not rename)
