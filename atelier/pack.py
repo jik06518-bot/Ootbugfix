@@ -91,13 +91,19 @@ def donor_profiles(us10, read, address):
         yield blocks,edits
 
 
-def build():
-    raw=(WORK/'private/ootfa-us12-plus.z64').read_bytes()
+def build(polish=False):
+    work=Path('private/polish') if polish else WORK
+    name='ootfa-us12-polish' if polish else NAME
+    raw=(work/'private/ootfa-us12-plus.z64').read_bytes()
     clean=checked(Path('private/us12.z64').read_bytes(),REVISIONS['12'][1],'US12')
     us10=checked(Path('private/us10.z64').read_bytes(),REVISIONS['10'][1],'US10')
-    prior=checked(Path('private/refine/ootfa-us12-oot3d-refine.z64').read_bytes(),PREVIOUS,'refine')
-    tree=WORK/'tree'
-    linker=(WORK/'game.map').read_text()
+    if polish:
+        prior=checked((WORK/(NAME+'.z64')).read_bytes(),
+                      '703712b2a42b17e848ed7896e47bf98cbefaf46224137fc2942658609f505a7b','atelier')
+    else:
+        prior=checked(Path('private/refine/ootfa-us12-oot3d-refine.z64').read_bytes(),PREVIOUS,'refine')
+    tree=work/'tree'
+    linker=(work/'game.map').read_text()
     def address(name): return int(re.search(r'0x([0-9a-f]+) +'+name+r'\b',linker)[1],16)
     if address('_codeSegmentStart')!=0x800116e0 or len(raw)>BASE or not verify_crc6105(raw):
         raise ValueError('Unexpected ROM or placement')
@@ -115,7 +121,7 @@ def build():
     remaster={i:all_objects.pop(i) for i in (502,503)}
     refined={i:detail(data,tree,i)[0] for i,data in remaster.items()}
     all_objects[498]=detail(all_objects[498],tree,498)[0]
-    fields=samples(WORK)
+    fields=samples(work)
     vanilla=read_dma_table(clean,DMA)
     landscape={i:enhance(i,read(i),unpack(clean,vanilla[i]),fields) for i in TILES}
     models=[({},[]),(remaster,[]),(refined,[]),*donor_profiles(us10,read,address)]
@@ -149,7 +155,10 @@ def build():
     result=fix_crc6105(bytes(game))
     if not verify_crc6105(result) or read_dma_table(result,DMA)!=table:
         raise ValueError('CRC or native DMA layout')
-    target=WORK/(NAME+'.z64')
+    if polish:
+        from polish.check import check_banks
+        check_banks(result)
+    target=work/(name+'.z64')
     target.write_bytes(result)
     print('Game',digest(result),len(result),flush=True)
     return target,clean,prior
@@ -157,21 +166,22 @@ def build():
 
 def patches(flips,target,clean,prior):
     result=target.read_bytes()
-    with tempfile.TemporaryDirectory(dir=WORK) as temp:
+    with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         src,rebuilt=Path(temp)/'source.z64',Path(temp)/'check.z64'
         for data,suffix in ((clean,''),(prior,'-addon')):
-            bps=Path(temp)/(NAME+suffix+'.bps')
+            bps=Path(temp)/(target.stem+suffix+'.bps')
             src.write_bytes(data)
             subprocess.run([flips,'--create','--exact','--bps',src,target,bps],check=True)
             subprocess.run([flips,'--apply',bps,src,rebuilt],check=True)
             if rebuilt.read_bytes()!=result or apply_patch(data,bps.read_bytes())!=result: raise ValueError(bps)
             print(bps.name,digest(bps.read_bytes()))
-            bps.replace(WORK/bps.name)
+            bps.replace(target.parent/bps.name)
 
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--flips',type=Path)
+    ap.add_argument('--polish',action='store_true')
     args=ap.parse_args()
-    outputs=build()
+    outputs=build(args.polish)
     if args.flips: patches(args.flips,*outputs)

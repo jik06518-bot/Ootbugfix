@@ -10,8 +10,8 @@ py="$source_tree/.venv/bin/python"
 export PYTHONPATH="$repo:$ref/src"
 profile=${4:-wheel}
 case "$profile" in
-    wheel|refine|atelier) ;;
-    *) echo 'Expected wheel, refine or atelier' >&2; exit 2 ;;
+    wheel|refine|atelier|polish) ;;
+    *) echo 'Expected wheel, refine, atelier or polish' >&2; exit 2 ;;
 esac
 work="$repo/private/$profile"
 mkdir -p "$work/private"
@@ -37,11 +37,18 @@ else
     "$py" -c 'from radial.art import generate; from pathlib import Path; import sys
 generate(Path(sys.argv[1]),Path(sys.argv[2]))' "$tree/src/code/ootfa_wheel_art.inc" "$ref"
 fi
-if [[ "$profile" == atelier ]]; then
+if [[ "$profile" == atelier || "$profile" == polish ]]; then
     "$py" -m atelier.prepare install "$tree" "$ref"
 fi
+if [[ "$profile" == polish ]]; then
+    "$py" -m polish.unit "$tree"
+    "$py" -m polish.prepare install "$tree" "$ref"
+fi
 make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0
-if [[ "$profile" == atelier ]]; then
+if [[ "$profile" == polish ]]; then
+    "$py" -m polish.prepare restore "$tree" "$ref"
+fi
+if [[ "$profile" == atelier || "$profile" == polish ]]; then
     "$py" -m atelier.prepare restore "$tree" "$ref"
 fi
 if [[ "$profile" != wheel ]]; then
@@ -50,9 +57,11 @@ fi
 # The base packager validates the Plus source stack independently.
 git -C "$tree" apply --no-index -R "$repo/radial/hooks.patch" "$repo/extras/field.patch"
 (cd "$work" && "$py" "$repo/package12.py" "$tree" "$ref" --plus)
-if [[ "$profile" == atelier ]]; then
+if [[ "$profile" == atelier || "$profile" == polish ]]; then
     cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/game.map"
-    "$py" -m atelier.pack --flips "$flips"
+    args=()
+    if [[ "$profile" == polish ]]; then args+=(--polish); fi
+    "$py" -m atelier.pack --flips "$flips" "${args[@]}"
 else
     cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/wheel.map"
     "$py" -m radial.pack "$ref" "$flips" --profile "$profile"
