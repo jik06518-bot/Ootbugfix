@@ -1,0 +1,39 @@
+{
+  "us10-alpha3": {
+    "persian": "4ebb9c8dd033d00c74814bb56d7fe1ecd0fbc17254ed0c2090230e7e8cb1ae46",
+    "original": "c916ab315fbe82a22169bff13d6b866e9fddc907461eb6b0a227b82acdf5b506",
+    "sha256": "278676e23fe48f132940b3cd814926ce54b0c0d0e6d9d3224009c5ae33bd8952",
+    "patches": {
+      "ootfa-us10-alpha3-map-addon.bps": {
+        "size": 27605,
+        "sha256": "140e820f3051afb67e865ebf2c7c459ac0f0d45c573d11d4395c243c97e50ace"
+      }
+    }
+  },
+  "us12-alpha3": {
+    "persian": "16777f786f04386f42cfba9c83623bf282aad9d9e1a8078d674521e34dcb0e85",
+    "original": "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d",
+    "sha256": "dc88915b65fee86f8eca2b4b65f9c124837349a0c9c7fe4e9334724f79ab1a3a",
+    "patches": {
+      "ootfa-us12-alpha3-map-addon.bps": {
+        "size": 27669,
+        "sha256": "103265c5f0366875717a048401edc8335a06b592fe9cdd4eb3a1cbc540bd0a1e"
+      }
+    }
+  },
+  "us12-plus": {
+    "persian": "e98d219588e318b852089a80c6f7e2dc0e224f2e7b80838cf787ad49ff79fecc",
+    "original": "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d",
+    "sha256": "bd7984c3b2c1a74977f2b82e48ec0665297e705e618c55f199c6d3a15e984cad",
+    "patches": {
+      "ootfa-us12-plus-map-addon.bps": {
+        "size": 39669,
+        "sha256": "3a924d87a78c40358ba4e68b674bea4e11130473d82cf6b21bac12c5f193da9c"
+      },
+      "ootfa-us12-plus-map.bps": {
+        "size": 3114288,
+        "sha256": "62e623153a6ef7a68bf16593abcbdad85d8607b9f421e7cc69bcc69ba580ce79"
+      }
+    }
+  }
+}
