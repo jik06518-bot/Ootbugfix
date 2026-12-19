@@ -117,11 +117,14 @@ def make_patches(revision, args):
     print(tag,digest(result),report['rom_growth'],flush=True)
     if args.images_only:
         return
-    report.update(original=expected, persian=fa_hash, patches={})
+    map_base = map_ink.apply(base, REVISIONS[revision][0], revision == '12')
+    report.update(original=expected, persian=fa_hash, map_base=digest(map_base), patches={})
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         fa = Path(tmp)/'fa.z64'
         fa.write_bytes(base)
-        for source,suffix in [(clean,''),(fa,'-addon')]:
+        brown = Path(tmp)/'brown.z64'
+        brown.write_bytes(map_base)
+        for source,suffix in [(clean,''),(fa,'-addon'),(brown,'-from-map')]:
             name = tag+suffix+'.bps'
             f = Path(tmp)/name
             subprocess.run([args.flips,'--create','--exact','--bps',source,target,f],check=True)

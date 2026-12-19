@@ -77,13 +77,18 @@ def verify(args):
             jobs = [maps[f'us{version}-{edition}']]
             if version == '10' or edition == 'plus':
                 jobs.append(json.loads((folder/f'ootfa-us{version}-remastered.json').read_text()))
+            brown = Path(temp)/'brown.z64'
             for model, report in enumerate(jobs):
+                if model:
+                    require(sha(brown.read_bytes())==report['map_base'], 'Map-only image hash')
                 require(sha(before)==report['persian'] and sha(clean.read_bytes())==report['original'],
                         'Source hash')
                 for name, info in report['patches'].items():
                     f = folder/name
                     require(sha(f.read_bytes())==info['sha256'] and f.stat().st_size==info['size'], name)
                     src, wrong = (fa,clean) if name.endswith('-addon.bps') else (clean,fa)
+                    if name.endswith('-from-map.bps'):
+                        src, wrong = brown, fa
                     after = apply(f,src,out)
                     require(sha(after) == report['sha256'], f'Flips result: {name}')
                     failed = subprocess.run([args.flips,'--apply',f,wrong,Path(temp)/'wrong.z64'],
@@ -91,9 +96,11 @@ def verify(args):
                     require(failed.returncode!=0, f'Accepted wrong source: {name}')
                     print(name, 'OK',flush=True)
                     seen.add(name)
+                if not model:
+                    brown.write_bytes(after)
                 check_banks(before,after,REVISIONS[version][0],edition=='plus',model,
                             model and version=='10',args.ref)
-    require(len(seen)==8 and seen=={f.name for f in folder.glob('*.bps')}, 'Patch set')
+    require(len(seen)==10 and seen=={f.name for f in folder.glob('*.bps')}, 'Patch set')
 
 
 if __name__ == '__main__':
