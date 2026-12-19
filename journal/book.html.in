@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفترچهٔ سفر فارسی • انتخاب ارتقاها</title>
+<style>
+@font-face{font-family:Vazir;src:url(data:font/ttf;base64,@@FONT@@) format("truetype");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;color:#f7ecd5;font:16px/1.82 Vazir,Tahoma,sans-serif;background:radial-gradient(ellipse at 75% 15%,#194b44,transparent 58%),#0a2628;min-height:100vh}
+main{width:min(1060px,96%);margin:auto;padding:22px 10px 40px}
+button,select,textarea{font:inherit;cursor:pointer}
+button,select{border:1px solid #8e9f8b;border-radius:8px;color:inherit;background:#153b39;padding:.36em .74em}
+button:not(:disabled):hover,select:hover{border-color:#edc581}
+button:disabled{opacity:.42;cursor:default}
+input{accent-color:#176653;width:19px;height:19px;margin:5px 0 0;cursor:pointer}
+:focus-visible{outline:3px solid #e39430;outline-offset:3px}
+header,footer,.line,.tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);line-height:1.55;font-weight:500}
+h1 span,.gold{color:#f3c776}header p,.foot{color:#b9d1c5;font-size:14px}
+mark{color:#ffe0a2;background:none}
+#frame{position:relative;display:grid;grid-template-columns:255px 1fr;border:1px solid #ae8250;border-radius:14px;background:#54321f;box-shadow:0 12px 36px #001c1bd4;padding:9px}
+aside{background:linear-gradient(to left,#2e180c70,transparent 40%),#4a291c;border:1px dashed #aa825b;border-radius:5px;max-height:665px;overflow:auto;scrollbar-width:thin;padding:15px 10px}
+aside h2{color:#ecc685;font-size:17px;margin:0 7px 10px}
+aside button{display:block;width:100%;text-align:right;background:none;border:none;padding:.46em .5em;border-radius:5px;font-size:14px}
+aside button+button{border-top:1px solid #dfbf8c2b}
+aside button.active{background:#ffdf9a;color:#482518}
+aside button:hover{background:#785334}aside button.active:hover{background:#ffdf9a}
+#binding{display:none}
+#paper{background:#e2c99e;border-radius:8px 1px 1px 8px;box-shadow:-3px 1px #b29971,-5px 2px #f4dfb6;perspective:1500px;min-width:0}
+.sheet{min-height:100%;padding:24px clamp(19px,4.2vw,56px);color:#392914;background:linear-gradient(90deg,#d9bc85aa,transparent 3%,transparent 94%,#905f2433 98%,#60350d55),radial-gradient(ellipse at center,#fffbeb,#f5e4bd);border-radius:8px 1px 1px 8px;transform-origin:100% center;backface-visibility:hidden}
+.sheet .line{font-size:14px;color:#764820;border-bottom:1px solid #b6945c;padding-bottom:7px}
+.sheet h2{font-size:clamp(21px,3vw,26px);font-weight:500;color:#194e42;line-height:1.65;margin:10px 0}
+#rows{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:21px 31px 1fr;gap:8px;align-items:start;padding:9px 5px 9px 8px;cursor:pointer;border-bottom:1px solid #be985456;font-size:16px}
+.row:hover{background:#e9d39b66}
+.row.on{background:#d9e3be;color:#0c4234;border-radius:5px}
+.row b{color:#91541c;font-weight:500;text-align:center}
+.ornament{color:#966422;display:flex;align-items:center;gap:10px;margin:18px auto 0;justify-content:center}
+.ornament:before,.ornament:after{content:"";height:1px;width:18%;background:#c9a771}
+footer{padding:18px 0 12px}
+#pick{padding:14px 0;border-top:1px solid #81998866}
+#copy{background:#ffdc95;color:#19352e;border-color:#deb372}
+textarea{width:100%;display:block;border:1px solid #839e90;background:#0c302f;color:#fee3af;border-radius:8px;resize:vertical;cursor:text;padding:5px 11px;margin-top:8px}
+#msg{min-height:26px;color:#ffdd9b;font-size:14px}
+a{color:#efce94;text-underline-offset:4px}
+small{font-size:14px}summary{cursor:pointer}details{margin-top:5px}
+#sources a{display:block;margin:4px 0}
+@media(max-width:780px){
+main{width:100%;padding:10px 12px 24px}header{gap:4px;margin-bottom:12px}
+aside{display:none}#binding{display:block;width:100%;margin-bottom:10px;overflow:hidden;text-overflow:ellipsis}
+#frame{display:block;padding:6px 6px 6px 9px}#paper{min-height:0}
+.sheet{padding:13px 15px 12px 12px}.row{font-size:15px;grid-template-columns:19px 24px 1fr;gap:5px;padding:7px 1px}
+.sheet .line{font-size:13px}.sheet h2{margin:7px 0}.ornament{margin:9px 0 0}
+footer{gap:5px}button{font-size:14px;padding:.45em .7em}.tools{gap:6px}
+}
+</style>
+<main>
+<header>
+<div><h1><span>✦</span> دفترچهٔ سفر فارسی</h1><p>نمونهٔ ورق‌خور برای انتخاب ارتقاهای نسخهٔ ۱٫۲</p></div>
+<small><mark>۱۱۸ گزینه</mark>  ·  ۴۲ پیشنهاد تازه</small>
+</header>
+<select id="binding" aria-label="فهرست فصل‌ها"></select>
+<div id="frame">
+<aside><h2>فهرست فصل‌ها</h2><nav id="toc"></nav></aside>
+<div id="paper">
+<article class="sheet" id="leaf">
+<div class="line"><span id="part"></span><span id="nums"></span></div>
+<h2 id="heading" aria-live="polite"></h2>
+<div id="rows"></div>
+<div class="ornament" aria-hidden="true">❖</div>
+</article>
+</div>
+</div>
+<footer>
+<button id="back">→ قبلی</button>
+<small id="pos"></small>
+<button id="forward">بعدی ←</button>
+</footer>
+<div id="pick">
+<div class="line">
+<div id="count" aria-live="polite">انتخاب‌های من</div>
+<div class="tools"><button id="review">مرور انتخاب‌ها</button><button id="copy">کپی شماره‌ها</button></div>
+</div>
+<textarea id="result" aria-label="شماره‌های انتخابی" readonly rows="1" placeholder="تیک گزینه‌های دلخواه را بزن و شماره‌ها را در گفت‌وگو بفرست."></textarea>
+<div role="status" id="msg"></div>
+<p class="foot">فقط برای برنامه‌ریزی است. شمارهٔ ۲۲ در ساخت آزمایشی موجود است. انتخاب‌ها را پیش از بستن صفحه کپی کن.</p>
+<details><summary>منابع رسمی و حدود این نمونه</summary>
+<p>نینتندو در «رشته‌های زمان» خلاصهٔ داستان، هدف فعلی و تصویرهای تدریجی سفر را ارائه کرده است. شکل کتاب، تنظیمات و روش پیاده‌سازی روی N64 پیشنهادهای این پروژه‌اند.</p>
+<div id="sources"></div>
+</details>
+</div>
+</main>
+<script>
+const chapters=@@CHAPTERS@@,refs=@@REFS@@;
+const find=id=>document.getElementById(id);
+const fa=n=>String(n).replace(/[0-9]/g,x=>'۰۱۲۳۴۵۶۷۸۹'[+x]);
+const chosen=new Set(),nav=[],all=chapters.flatMap(c=>c[1]).sort((a,b)=>a[0]-b[0]);
+let page=0,review=false;
+function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}
+function update(){
+ const s=Array.from(chosen).sort((a,b)=>a-b).map(fa).join('، ');
+ find('result').value=s;find('count').textContent=fa(chosen.size)+' گزینه انتخاب شده';
+ find('review').disabled=!chosen.size&&!review;find('copy').disabled=!chosen.size;
+ find('msg').textContent='';
+}
+function turn(dir){
+ const sheet=find('leaf');
+ if(!sheet.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ sheet.getAnimations().forEach(a=>a.cancel());
+ sheet.animate([{transform:'rotateY('+dir*68+'deg)',filter:'brightness(.76)'},{transform:'rotateY(0deg)',filter:'brightness(1)'}],
+ {duration:330,easing:'cubic-bezier(.15,.55,.3,1)'});
+}
+function paint(){
+ let [title,entries]=chapters[page];
+ if(review){title='انتخاب‌های من';entries=all.filter(([n])=>chosen.has(n))}
+ find('rows').replaceChildren();
+ find('heading').textContent=title;
+ find('part').textContent=review?'مرور':page<7?'پیشنهادهای تازه':'فهرست قبلی';
+ find('nums').textContent=review?fa(entries.length)+' گزینه':'شمارهٔ '+fa(entries[0][0])+' تا '+fa(entries[entries.length-1][0]);
+ find('pos').textContent=review?'برگ نشان‌شده':'برگ '+fa(page+1)+' از '+fa(chapters.length);
+ find('back').disabled=review||page===0;find('forward').disabled=review||page===chapters.length-1;
+ find('binding').selectedIndex=review?-1:page;
+ find('review').textContent=review?'بازگشت به دفترچه':'مرور انتخاب‌ها';
+ nav.forEach((b,i)=>b.classList.toggle('active',!review&&i===page));
+ if(!review){let n=nav[page],a=n.parentElement.parentElement;
+ if(n.offsetTop<a.scrollTop||n.offsetTop+n.offsetHeight>a.scrollTop+a.clientHeight)a.scrollTop=n.offsetTop-45}
+ for(const [n,txt] of entries){
+  let row=el('label',''),c=document.createElement('input');
+  row.className='row';c.type='checkbox';c.checked=chosen.has(n);
+  row.classList.toggle('on',c.checked);
+  c.onchange=()=>{if(c.checked)chosen.add(n);else chosen.delete(n);row.classList.toggle('on',c.checked);update();
+   if(review){if(!chosen.size)review=false;paint()}};
+  row.append(c,el('b',fa(n)),el('span',txt));find('rows').append(row)
+ }
+ update();
+}
+function go(i){
+ if(i<0||i>=chapters.length)return;
+ let d=i<page?-1:1;review=false;page=i;paint();turn(d);
+ if(find('frame').getBoundingClientRect().top<0) find('binding').offsetWidth?find('binding').scrollIntoView():find('frame').scrollIntoView()
+}
+chapters.forEach(([title,entries],i)=>{
+ let btn=el('button',title);btn.onclick=()=>go(i);find('toc').append(btn);nav.push(btn);
+ find('binding').append(el('option',fa(entries[0][0])+' · '+title));
+});
+find('binding').onchange=e=>go(e.target.selectedIndex);
+find('back').onclick=()=>go(page-1);find('forward').onclick=()=>go(page+1);
+find('review').onclick=()=>{review=!review;paint();turn(1);find('frame').scrollIntoView()};
+find('copy').onclick=async()=>{
+ const t=find('result');let ok=false;
+ try{await navigator.clipboard.writeText(t.value);ok=true}
+ catch{t.focus();t.select();try{ok=document.execCommand('copy')}catch{}}
+ find('msg').textContent=ok?'شماره‌ها کپی شدند.':'شماره‌ها را از کادر بالا کپی کن.';
+};
+document.addEventListener('keydown',e=>{
+ if(review||['SELECT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(page+(e.key==='ArrowLeft'?1:-1))}
+});
+for(const [name,url] of refs){let a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';find('sources').append(a)}
+paint();
+</script>
+<!-- @@LICENSE@@ -->
+</html>
