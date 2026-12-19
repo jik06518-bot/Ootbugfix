@@ -1,8 +1,18 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,74 @@
+@@ -230,4 +230,84 @@
          fflush(trace_file);
      }
++    if (frame % 5 == 0 && getenv("QA_BLADE") && observed_play && current.player >= 0x80000400 && current.player < 0x80400000) {
++        uint32_t slot=debug_read8(current.player+0x1e);
++        uint32_t obj=slot<19 ? debug_read32(observed_play+0x117a4+0xc+slot*0x44+4) : 0;
++        uint32_t color=0;
++        if (obj>=0x80000400 && obj<0x803c0000)
++            color=debug_read32(obj+strtoul(getenv("QA_SWORD_OFFSET"),NULL,16));
++        fprintf(trace_file,"{\"kind\":\"polish\",\"frame\":%u,\"opts\":[%u,%u,%u],\"page\":%u,\"color\":%u}\n",
++            frame,debug_read8(strtoul(getenv("QA_BLADE"),NULL,16)),debug_read8(strtoul(getenv("QA_PAGE_SPEED"),NULL,16)),
++            debug_read8(strtoul(getenv("QA_READER"),NULL,16)),debug_read16(observed_play+0x10760+0x1e8),color);
++    }
 +    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
 +        uint32_t t=strtoul(getenv("QA_ATELIER"),NULL,16);
 +        uint32_t d=strtoul(getenv("QA_SLOTS"),NULL,16);
@@ -75,7 +85,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +306,7 @@
+@@ -236,4 +316,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {

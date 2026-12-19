@@ -12,13 +12,14 @@ import subprocess
 import sys
 import tempfile
 
+import polish_run
 from save_slots import damage_copies, verify_slots
 
 qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -27,8 +28,10 @@ parser.add_argument('--prefix', type=Path, default=Path('/usr'), help='Debian Mu
 parser.add_argument('--small', action='store_true', help='disable Expansion Pak')
 parser.add_argument('--model', type=int, choices=range(5),default=0)
 parser.add_argument('--child',action='store_true')
+parser.add_argument('--area',choices=polish_run.AREAS)
 args = parser.parse_args()
-if args.test!='atelier' and (args.child or args.model): parser.error('--model and --child require atelier')
+if args.area and args.test!='polish': parser.error('--area requires polish')
+if args.test not in ('atelier','polish') and (args.child or args.model): parser.error('--model and --child require atelier or polish')
 sys.path.insert(0, str(args.ref/'scripts'))
 from emulator_fixture import configuration
 
@@ -55,16 +58,21 @@ def prepare(data):
         struct.pack_into('>H', slot, 0x9C, 0x7102)
         struct.pack_into('>H', slot, 0x70, 0x1102)
         slot[0x68] = 0x3C
-        if args.test=='atelier' and args.child:
+        if args.test in ('atelier','polish') and args.child:
             struct.pack_into('>I',slot,4,1)
             struct.pack_into('>H',slot,0x66,0x34)
             slot[0x68]=0x3B
-        if args.test in ('atelier','assist','wheel'):
+        if args.test in ('polish','atelier','assist','wheel'):
             # Bow / nuts / bombs. The first two bottles have identical contents.
             slot[0x69:0x6F] = bytes([3,1,2,3,1,2])
             slot[0x74:0x8C] = bytes([0xff,1,2,3,4,5,0xff,8,9,11,12,13,
                                      0xff,15,0xff,17,18,19,20,20,21,24,45,0xff])
-            if args.test in ('atelier','assist'):
+            if args.test=='polish':
+                slot[0x74+6] = 6   # slingshot
+                slot[0x74+12] = 14  # boomerang
+                if args.child:
+                    slot[0x69] = slot[0x6c] = 6
+            if args.test in ('polish','atelier','assist'):
                 slot[0x8e] = 17  # bombs on a private copy
         if args.test in entrances:
             struct.pack_into('>HH', slot, 0x2E, 0x100, 0x100)  # 16 hearts
@@ -85,6 +93,8 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'polish':
+        polish_run.verify(trace,args.model,args.child,args.area)
     elif args.test == 'atelier':
         import atelier_run
         atelier_run.verify(trace,args.model,args.child)
@@ -218,6 +228,10 @@ elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
     script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
+elif args.test == 'polish':
+    cfg = configuration(linker, window=(2800,3110),source_scene=0x34 if args.child else 0x43,
+                        entrance=polish_run.AREAS[args.area][0]) if args.area else configuration(linker)
+    script, shots = polish_run.script(folder,env,linker,args.model,args.child,args.area)
 elif args.test == 'atelier':
     import atelier_run
     cfg = configuration(linker)
@@ -259,10 +273,28 @@ if ' gFaAssist' in linker and args.test in ('quick','tune','box','water','magic'
         start, stop, keys, x, y = line.split()
         if keys == '1000':
             stop = str(int(start)+23)
+        if args.test == 'quick' and start == '3940' and ' gFaBlade' in linker:
+            lines.append('3920 3926 0020 0 0')
         if args.test == 'quick' and start == '3980':
             lines.append('3960 3966 0020 0 0')
         lines.append(' '.join([start, stop, keys, x, y]))
     script = folder/'hold.txt'
+    script.write_text('\n'.join(lines)+'\n')
+if args.test == 'assist' and ' gAtPrevious' in linker:
+    # Atelier uses L+R, a third page for bottles and A to confirm clearing.
+    lines = []
+    for line in (qa/script).read_text().splitlines():
+        start, stop, keys, x, y = line.split()
+        if ' gFaBlade' in linker and start in ('2760','5190'):
+            at = int(start) - 42  # pass the new Controls tab
+            lines.append(f'{at} {at+6} 0100 0 0')
+        if start in ('3950','4400'): keys='3000'
+        if start == '4170':
+            lines.append('4140 4146 1000 0 0')
+            x,y='0','70'
+        if start == '4620': keys='0080'
+        lines.append(' '.join([start, stop, keys, x, y]))
+    script = folder/'assist-pages.txt'
     script.write_text('\n'.join(lines)+'\n')
 env.update(OOTFA_MEMORY_CONFIG=str(folder/'scene.txt'),OOTFA_MEMORY_TRACE=str(folder/'trace.jsonl'),
            OOTFA_INPUT_SCRIPT=str(qa/script),OOTFA_FRAME_SHOTS=shots,SDL_VIDEODRIVER='offscreen',
