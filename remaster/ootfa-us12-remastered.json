@@ -1,0 +1,109 @@
+{
+  "ink": "5a2c11",
+  "labels": 22,
+  "forest_renamed": false,
+  "banks": {
+    "498": {
+      "name": "gameplay_keep",
+      "textures": 5,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 0,
+      "position_records": 0,
+      "normal_records": 0
+    },
+    "502": {
+      "name": "object_link_boy",
+      "textures": 16,
+      "indexed_textures": 31,
+      "indexed_pixels": 5991,
+      "triangles_checked": 3216,
+      "position_records": 1941,
+      "normal_records": 1748
+    },
+    "503": {
+      "name": "object_link_child",
+      "textures": 17,
+      "indexed_textures": 22,
+      "indexed_pixels": 4797,
+      "triangles_checked": 2680,
+      "position_records": 1439,
+      "normal_records": 1322
+    },
+    "506": {
+      "name": "object_okuta",
+      "textures": 7,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 0,
+      "position_records": 0,
+      "normal_records": 0
+    },
+    "518": {
+      "name": "object_horse",
+      "textures": 16,
+      "indexed_textures": 3,
+      "indexed_pixels": 304,
+      "triangles_checked": 0,
+      "position_records": 0,
+      "normal_records": 0
+    },
+    "668": {
+      "name": "object_sa",
+      "textures": 4,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 391,
+      "position_records": 332,
+      "normal_records": 286
+    },
+    "672": {
+      "name": "object_in",
+      "textures": 5,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 382,
+      "position_records": 397,
+      "normal_records": 340
+    },
+    "688": {
+      "name": "object_ma2",
+      "textures": 5,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 206,
+      "position_records": 211,
+      "normal_records": 208
+    },
+    "704": {
+      "name": "object_ma1",
+      "textures": 3,
+      "indexed_textures": 0,
+      "indexed_pixels": 0,
+      "triangles_checked": 187,
+      "position_records": 92,
+      "normal_records": 92
+    }
+  },
+  "entries": 1510,
+  "rom_growth": 3136,
+  "padding_left": 52032,
+  "sha256": "190e3124a5cb67530eeac13f7eaa6206e432cf66476fd96609fc09a912231d3d",
+  "original": "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d",
+  "persian": "e98d219588e318b852089a80c6f7e2dc0e224f2e7b80838cf787ad49ff79fecc",
+  "map_base": "bd7984c3b2c1a74977f2b82e48ec0665297e705e618c55f199c6d3a15e984cad",
+  "patches": {
+    "ootfa-us12-remastered.bps": {
+      "sha256": "57fbbbac08633cd9719554cd916074223c2f4aed11e4d6b4d9be273e0d590ea6",
+      "size": 3445123
+    },
+    "ootfa-us12-remastered-addon.bps": {
+      "sha256": "1d9631ccf58bce4d2fc91475f5ed77efda96b52028dd09792196f5ca225d6741",
+      "size": 379544
+    },
+    "ootfa-us12-remastered-from-map.bps": {
+      "sha256": "fbb602e17d4902584bade999c4305e7947e8cee7db28c229ffa7c6f4772290d7",
+      "size": 339874
+    }
+  }
+}

@@ -39,8 +39,16 @@ if __name__ == '__main__':
     p.add_argument('ref', type=Path)
     p.add_argument('--prefix',type=Path,default=Path('/usr'))
     p.add_argument('--child', action='store_true')
+    p.add_argument('--video', choices=['glide64mk2','rice'], default='glide64mk2')
     p.add_argument('--small', action='store_true')
+    p.add_argument('--scale', type=int, choices=[1,2,3], default=1)
+    p.add_argument('--no-anisotropic', action='store_true')
     args = p.parse_args()
+    settings = []
+    if args.no_anisotropic:
+        if args.video != 'glide64mk2':
+            p.error('--no-anisotropic applies to Glide64mk2')
+        settings = ['--set','Video-Glide64mk2[wrpAnisotropic]=False']
     folder = Path(tempfile.mkdtemp(prefix='gear-',dir=Path('private').resolve()))
     print(folder,flush=True)
     lib = args.prefix/'lib/x86_64-linux-gnu'
@@ -62,8 +70,9 @@ if __name__ == '__main__':
     with (folder/'log').open('w') as log:
         subprocess.run([args.prefix/'games/mupen64plus','--corelib',lib/'libmupen64plus.so.2',
                         '--configdir',folder/'config','--datadir',args.prefix/'share/games/mupen64plus',
-                        '--plugindir',lib/'mupen64plus','--gfx','mupen64plus-video-glide64mk2',
-                        '--input',folder/'input.so','--audio','dummy','--nospeedlimit','--resolution','320x240',
+                        '--plugindir',lib/'mupen64plus','--gfx','mupen64plus-video-'+args.video,
+                        '--input',folder/'input.so','--audio','dummy','--nospeedlimit','--resolution',
+                        f'{320*args.scale}x{240*args.scale}', *settings,
                         '--set','Core[GbCameraVideoCaptureBackend1]=dummy',
                         '--set','Core[DisableExtraMem]='+str(args.small),args.rom],
                        env=env,stdout=log,stderr=subprocess.STDOUT,timeout=420,check=True)
