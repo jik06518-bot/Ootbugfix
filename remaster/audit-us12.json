@@ -1,0 +1,97 @@
+{
+  "base": "bd7984c3b2c1a74977f2b82e48ec0665297e705e618c55f199c6d3a15e984cad",
+  "result": "190e3124a5cb67530eeac13f7eaa6206e432cf66476fd96609fc09a912231d3d",
+  "other_payloads_identical": 1499,
+  "objects": {
+    "gameplay_keep": {
+      "vertex_positions": 0,
+      "normals": 0,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 0,
+      "textures": 5,
+      "ci8_pixels": 0,
+      "max_distance": 0
+    },
+    "object_link_boy": {
+      "vertex_positions": 1941,
+      "normals": 1748,
+      "near": 29,
+      "far": 23,
+      "other_meshes": 8,
+      "textures": 47,
+      "ci8_pixels": 5991,
+      "max_distance": 9.695
+    },
+    "object_link_child": {
+      "vertex_positions": 1439,
+      "normals": 1322,
+      "near": 29,
+      "far": 25,
+      "other_meshes": 8,
+      "textures": 39,
+      "ci8_pixels": 4797,
+      "max_distance": 9.539
+    },
+    "object_okuta": {
+      "vertex_positions": 0,
+      "normals": 0,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 0,
+      "textures": 7,
+      "ci8_pixels": 0,
+      "max_distance": 0
+    },
+    "object_horse": {
+      "vertex_positions": 0,
+      "normals": 0,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 0,
+      "textures": 19,
+      "ci8_pixels": 304,
+      "max_distance": 0
+    },
+    "object_sa": {
+      "vertex_positions": 332,
+      "normals": 286,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 8,
+      "textures": 4,
+      "ci8_pixels": 0,
+      "max_distance": 9.434
+    },
+    "object_in": {
+      "vertex_positions": 397,
+      "normals": 340,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 10,
+      "textures": 5,
+      "ci8_pixels": 0,
+      "max_distance": 9.644
+    },
+    "object_ma2": {
+      "vertex_positions": 211,
+      "normals": 208,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 3,
+      "textures": 5,
+      "ci8_pixels": 0,
+      "max_distance": 9.434
+    },
+    "object_ma1": {
+      "vertex_positions": 92,
+      "normals": 92,
+      "near": 0,
+      "far": 0,
+      "other_meshes": 2,
+      "textures": 3,
+      "ci8_pixels": 0,
+      "max_distance": 9.695
+    }
+  }
+}

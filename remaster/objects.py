@@ -1,9 +1,9 @@
-"""Whitelist the seven original object banks and their exact writable fields."""
+"""Whitelist original object banks and their exact writable fields."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import hashlib
 
-from . import materials
+from . import materials, detail
 from .geometry import refine
 
 BANKS = {
@@ -28,8 +28,12 @@ PARTS = {
 }
 
 
-def transform(index, src, tree):
-    obj, expected = BANKS[index]
+def banks(extended):
+    return BANKS | detail.EXTRA if extended else BANKS
+
+
+def transform(index, src, tree, extended=False):
+    obj, expected = banks(extended)[index]
     if hashlib.sha256(src).hexdigest() != expected:
         raise ValueError(f'Unexpected model bank: {obj}')
     xml = ET.parse(Path(tree)/'assets/xml/objects'/f'{obj}.xml')
@@ -42,7 +46,10 @@ def transform(index, src, tree):
             raise ValueError(f'Overlapping or invalid area in {obj} at {start:#x}')
         allowed[start:start+length] = bytes([1])*length
 
-    for kind, names in materials.SURFACES[obj].items():
+    surfaces = list(materials.SURFACES.get(obj, {}).items())
+    if extended:
+        surfaces.extend(detail.SURFACES.get(index, {}).items())
+    for kind, names in surfaces:
         for name in names.split():
             start,w,h,size = materials.bounds(tags[name])
             permit(start, w*h*size)
@@ -51,6 +58,18 @@ def transform(index, src, tree):
                 raise ValueError('Texture alpha changed')
             textures += 1
     prefix, parts = PARTS.get(index, ('',''))
+    ci_pixels = ci_textures = 0
+    if extended:
+        if index in detail.ACCESSORIES:
+            parts = detail.player_parts(tags, prefix, index)
+        elif index in detail.PARTS:
+            prefix, parts = detail.PARTS[index]
+        for name in detail.indexed_names(index, tags):
+            tag = tags[name]
+            permit(int(tag['Offset'],16), int(tag['Width'])*int(tag['Height']))
+            count = detail.sharpen(buf, tags, name)
+            ci_pixels += count
+            ci_textures += int(count > 0)
     for part in parts.split():
         name = prefix+part
         vtx = tags[name+'Vtx']
@@ -66,5 +85,6 @@ def transform(index, src, tree):
         raise ValueError(f'Write outside texture or position/normal fields in {obj}')
     if buf == src:
         raise ValueError(f'No change to {obj}')
-    return bytes(buf), dict(name=obj, textures=textures, triangles_checked=faces,
+    return bytes(buf), dict(name=obj, textures=textures, indexed_textures=ci_textures,
+                            indexed_pixels=ci_pixels, triangles_checked=faces,
                             position_records=moved, normal_records=normals)

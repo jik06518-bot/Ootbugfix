@@ -11,7 +11,7 @@ import crunch64
 from ootfa.bps import apply_patch
 from ootfa.checksum import fix_crc6105, verify_crc6105
 from ootfa.rom import extract_dma_file, read_dma_table
-from .objects import BANKS, transform
+from .objects import banks, transform
 from . import map_ink
 from plus_assets import forest_labels
 
@@ -32,14 +32,15 @@ def end(entry):
 
 
 def verify(before, after, offset, updates, rename):
+    objects = banks(not rename)
     old = read_dma_table(before,offset)
     new = read_dma_table(after,offset)
     if (len(before) != len(after) or len(old) != len(new) or before[:16] != after[:16]
             or before[24:offset] != after[24:offset] or not verify_crc6105(after)):
         raise ValueError('Header, image size, DMA entry count or CRC mismatch')
-    if set(updates) != (set(BANKS) | ({910} if rename else set())) or old[:min(BANKS)] != new[:min(BANKS)]:
+    if set(updates) != (set(objects) | ({910} if rename else set())) or old[:min(objects)] != new[:min(objects)]:
         raise ValueError('Unexpected bank set or addresses before the object table')
-    if before[offset+16*len(old):old[min(BANKS)].rom_start] != after[offset+16*len(old):old[min(BANKS)].rom_start]:
+    if before[offset+16*len(old):old[min(objects)].rom_start] != after[offset+16*len(old):old[min(objects)].rom_start]:
         raise ValueError('Changed bytes between DMA records and object section')
     for i, (a,b) in enumerate(zip(old,new)):
         if ((a.vrom_start, a.vrom_end, a.is_compressed) != (b.vrom_start, b.vrom_end, b.is_compressed)
@@ -47,7 +48,7 @@ def verify(before, after, offset, updates, rename):
             raise ValueError(f'Virtual layout changed at {i}')
         if i in (0, 2) or a.is_syms:  # CRC in makerom and DMA physical pointers checked separately
             continue
-        if i >= min(BANKS) and (b.rom_start != end(new[i-1]) or end(b)%16 or end(b)>len(after)):
+        if i >= min(objects) and (b.rom_start != end(new[i-1]) or end(b)%16 or end(b)>len(after)):
             raise ValueError(f'Alignment, gap or overlap at {i}')
         if i in updates:
             ok = extract_dma_file(after,b) == updates[i]
@@ -65,7 +66,8 @@ def remaster(rom, revision, tree, ref):
     rom = map_ink.apply(rom, table, plus=not rename, forest_ref=ref if rename else None)
     entries = read_dma_table(rom,table)
     out = bytearray(rom)
-    first = min(BANKS)
+    objects = banks(not rename)
+    first = min(objects)
     start = entries[first].rom_start
     prev = cursor = start
     updates, report = {}, {}
@@ -73,14 +75,14 @@ def remaster(rom, revision, tree, ref):
         e = entries[i]
         if e.is_syms or e.rom_start != prev or end(e) % 16:
             raise ValueError(f'Unexpected DMA layout at {i}')
-        if i in BANKS or (rename and i == 910):
+        if i in objects or (rename and i == 910):
             if not e.is_compressed:
                 raise ValueError('Expected Yaz0 graphics')
             original = extract_dma_file(rom, e)
             if i == 910:
                 updates[i] = forest_labels(i, original, ref)
             else:
-                updates[i], report[i] = transform(i,original,tree)
+                updates[i], report[i] = transform(i,original,tree,extended=not rename)
             chunk = crunch64.yaz0.compress(updates[i])
             chunk += bytes(-len(chunk)%16)
         else:
@@ -142,9 +144,8 @@ if __name__ == '__main__':
     parser.add_argument('ref',type=Path,help='pinned Persian reference')
     parser.add_argument('flips',type=Path)
     parser.add_argument('--images-only',action='store_true')
-    parser.add_argument('--revision',choices=list(REVISIONS))
+    parser.add_argument('--revision',choices=list(REVISIONS),default='12')
     args = parser.parse_args()
     if subprocess.check_output(['git','-C',args.tree,'rev-parse','HEAD'],text=True).strip() != '9c488d1fc73b1706eeabaf6cda76798161ca1ede':
         raise ValueError('Use the zeldaret/oot revision in NEXT.md')
-    for version in [args.revision] if args.revision else ('12','10'):
-        make_patches(version,args)
+    make_patches(args.revision,args)

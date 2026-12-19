@@ -69,3 +69,33 @@ class Models(unittest.TestCase):
         self.assertEqual(data[:2],src[:2])
         self.assertEqual(data[4:],src[4:])
         self.assertEqual([c&1 for c in data[1::2]],[c&1 for c in src[1::2]])
+
+
+class PaletteDetail(unittest.TestCase):
+    def setUp(self):
+        # Greys 5, 6, 7, 11 and a transparent 9. The 11 entry is absent
+        # from this image, so it must never be introduced by sharpening.
+        values = [(v*0x842) | (v!=9) for v in (5,6,7,11,9)]
+        self.data = bytearray([0,2,4,0,1,0,0,0,2])+struct.pack('>5H', *values)
+        self.tags = {'Eye':dict(Offset='0',Format='ci8',TlutOffset='9',Width=3,Height=3),
+                     'Palette':dict(Offset='9',Format='rgba16',Width=5,Height=1)}
+
+    def test_existing_palette_colors_and_alpha(self):
+        from remaster.detail import sharpen
+        before = bytes(self.data)
+        self.data[4] = 2
+        sharpen(self.data,self.tags,'Eye')
+        self.assertEqual(self.data[9:],before[9:])
+        self.assertEqual(self.data[2],4)
+        self.assertLessEqual(set(self.data[:9]),set(before[:9]))
+        self.assertEqual(self.data[:4],before[:4])
+        self.assertEqual(self.data[5:9],before[5:9])
+
+    def test_sharpen_preserves_feature_and_validates_references(self):
+        from remaster.detail import sharpen
+        self.data[:9] = bytes([0,0,2,0,1,0,0,0,4])
+        self.assertEqual(sharpen(self.data,{'Shield':self.tags['Eye'],'Palette':self.tags['Palette']},'Shield'),1)
+        self.assertEqual(self.data[4],2)
+        self.data[1] = 5
+        with self.assertRaises(ValueError):
+            sharpen(self.data,self.tags,'Eye')

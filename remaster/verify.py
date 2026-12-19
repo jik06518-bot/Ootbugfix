@@ -9,7 +9,7 @@ import tempfile
 from ootfa.rom import extract_dma_file, read_dma_table
 from ootfa.checksum import verify_crc6105
 from .map_ink import START, SIZE, COUNT, recolor, labels
-from .objects import BANKS
+from .objects import banks
 from .build import REVISIONS
 from plus_assets import forest_labels
 
@@ -39,7 +39,7 @@ def check_banks(before, after, offset, plus, models, rename, ref):
             changed.add(i)
     expected = {16,33}
     if models:
-        expected.update(BANKS)
+        expected.update(banks(plus))
     if rename:
         expected.add(910)
     require(expected == changed, f'Unexpected bank changes: {changed ^ expected}')
@@ -69,7 +69,10 @@ def verify(args):
         def apply(patch, src, dst):
             subprocess.run([args.flips,'--apply',patch,src,dst],stdout=subprocess.PIPE,check=True)
             return dst.read_bytes()
-        for version, edition in [('10','alpha3'),('12','alpha3'),('12','plus')]:
+        cases = [('12','alpha3'),('12','plus')]
+        if args.include_us10:
+            cases.append(('10','alpha3'))
+        for version, edition in cases:
             clean = Path('private')/f'us{version}.z64'
             patch = (args.ref/'patches/ootfa-cluster-v0.8-alpha3/sample.bps' if version=='10'
                      else Path(f'ootfa-us12-{edition}.bps'))
@@ -100,11 +103,14 @@ def verify(args):
                     brown.write_bytes(after)
                 check_banks(before,after,REVISIONS[version][0],edition=='plus',model,
                             model and version=='10',args.ref)
-    require(len(seen)==10 and seen=={f.name for f in folder.glob('*.bps')}, 'Patch set')
+    pattern = '*.bps' if args.include_us10 else 'ootfa-us12-*.bps'
+    require(len(seen)==(10 if args.include_us10 else 6)
+            and seen=={f.name for f in folder.glob(pattern)}, 'Patch set')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('ref',type=Path)
     parser.add_argument('flips',type=Path)
+    parser.add_argument('--include-us10', action='store_true',help='also verify the optional reference build')
     verify(parser.parse_args())
