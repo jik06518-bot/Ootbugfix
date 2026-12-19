@@ -1,5 +1,7 @@
 # مسیر توسعهٔ Plus برای USA 1.2
 
+[رتبه‌بندی کامل بر اساس سختی و هزینهٔ نسبی توکن](PRIORITIES.md)
+
 [فهرست ۱ تا ۴۰](journal/INDEX.md) · [۴۱ تا ۷۶ و ریمیک 3DS](radial/IDEAS.md) · [۷۷ تا ۱۱۸، دفترچهٔ سفر و ریمیک سوییچ ۲](journal/PLAN.md)
 
 [نصب](PLUS.md) · [بازسازی](NEXT.md) · [آزمون‌ها](QA.md) · [منابع](OPTIONS.md)
