@@ -12,6 +12,8 @@ from ootfa.bps import apply_patch
 from ootfa.checksum import fix_crc6105, verify_crc6105
 from ootfa.rom import extract_dma_file, read_dma_table
 from .objects import BANKS, transform
+from . import map_ink
+from plus_assets import forest_labels
 
 REVISIONS = {
     '10': (0x7430, 'c916ab315fbe82a22169bff13d6b866e9fddc907461eb6b0a227b82acdf5b506',
@@ -29,13 +31,13 @@ def end(entry):
     return entry.rom_end or entry.rom_start + entry.size
 
 
-def verify(before, after, offset, updates):
+def verify(before, after, offset, updates, rename):
     old = read_dma_table(before,offset)
     new = read_dma_table(after,offset)
     if (len(before) != len(after) or len(old) != len(new) or before[:16] != after[:16]
             or before[24:offset] != after[24:offset] or not verify_crc6105(after)):
         raise ValueError('Header, image size, DMA entry count or CRC mismatch')
-    if set(updates) != set(BANKS) or old[:min(BANKS)] != new[:min(BANKS)]:
+    if set(updates) != (set(BANKS) | ({910} if rename else set())) or old[:min(BANKS)] != new[:min(BANKS)]:
         raise ValueError('Unexpected bank set or addresses before the object table')
     if before[offset+16*len(old):old[min(BANKS)].rom_start] != after[offset+16*len(old):old[min(BANKS)].rom_start]:
         raise ValueError('Changed bytes between DMA records and object section')
@@ -55,10 +57,12 @@ def verify(before, after, offset, updates):
             raise ValueError(f'Payload mismatch at {i}')
 
 
-def remaster(rom, revision, tree):
+def remaster(rom, revision, tree, ref):
     table, _, expected = REVISIONS[revision]
     if digest(rom) != expected or not verify_crc6105(rom):
         raise ValueError(f'Expected the pinned Persian US {revision} build')
+    rename = revision == '10'
+    rom = map_ink.apply(rom, table, plus=not rename, forest_ref=ref if rename else None)
     entries = read_dma_table(rom,table)
     out = bytearray(rom)
     first = min(BANKS)
@@ -69,11 +73,14 @@ def remaster(rom, revision, tree):
         e = entries[i]
         if e.is_syms or e.rom_start != prev or end(e) % 16:
             raise ValueError(f'Unexpected DMA layout at {i}')
-        if i in BANKS:
+        if i in BANKS or (rename and i == 910):
             if not e.is_compressed:
                 raise ValueError('Expected Yaz0 graphics')
             original = extract_dma_file(rom, e)
-            updates[i], report[i] = transform(i,original,tree)
+            if i == 910:
+                updates[i] = forest_labels(i, original, ref)
+            else:
+                updates[i], report[i] = transform(i,original,tree)
             chunk = crunch64.yaz0.compress(updates[i])
             chunk += bytes(-len(chunk)%16)
         else:
@@ -87,8 +94,9 @@ def remaster(rom, revision, tree):
     if any(rom[j] != j % 256 for j in range(prev,cursor)):
         raise ValueError('Occupied trailing region')
     result = fix_crc6105(bytes(out))
-    verify(rom,result,table,updates)
-    return result, dict(banks=report, entries=len(entries), rom_growth=cursor-prev,
+    verify(rom,result,table,updates,rename)
+    return result, dict(ink=map_ink.INK.hex(), labels=map_ink.COUNT, forest_renamed=rename,
+                        banks=report, entries=len(entries), rom_growth=cursor-prev,
                         padding_left=len(rom)-cursor, sha256=digest(result))
 
 
@@ -101,7 +109,7 @@ def make_patches(revision, args):
     patch = (args.ref/'patches/ootfa-cluster-v0.8-alpha3/sample.bps' if revision == '10'
              else Path('ootfa-us12-plus.bps'))
     base = apply_patch(clean.read_bytes(),patch.read_bytes())
-    result, report = remaster(base,revision,args.tree)
+    result, report = remaster(base,revision,args.tree,args.ref)
     tag = f'ootfa-us{revision}-remastered'
     target = root/(tag+'.z64')
     if not target.is_file() or target.read_bytes() != result:
