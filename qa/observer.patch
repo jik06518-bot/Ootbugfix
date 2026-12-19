@@ -1,8 +1,18 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,64 @@
+@@ -230,4 +230,74 @@
          fflush(trace_file);
      }
++    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
++        uint32_t t=strtoul(getenv("QA_ATELIER"),NULL,16);
++        uint32_t d=strtoul(getenv("QA_SLOTS"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"atelier\",\"frame\":%u,\"values\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u],\"model\":%u,\"error\":%u,\"mute\":%u,\"run\":%u,\"pad\":[%u,%u,%u]}\n",
++            frame,debug_read8(t),debug_read8(t+1),debug_read8(t+2),debug_read8(t+3),debug_read8(t+4),
++            debug_read8(t+5),debug_read8(t+6),debug_read8(t+7),debug_read8(t+8),debug_read8(t+9),
++            debug_read8(strtoul(getenv("QA_PROFILE"),NULL,16)),debug_read8(strtoul(getenv("QA_ERROR"),NULL,16)),
++            debug_read8(strtoul(getenv("QA_MUTED"),NULL,16)),debug_read8(strtoul(getenv("QA_SPRINT"),NULL,16)),
++            debug_read8(d),debug_read8(d+1),debug_read8(d+2));
++    }
 +    if (frame % 30 == 0 && getenv("QA_WHEEL") && observed_play && current.player) {
 +        uint32_t s=fixture_save_context;
 +        fprintf(trace_file,"{\"kind\":\"wheel\",\"frame\":%u,\"ticks\":%u,\"buttons\":%u,\"slots\":%u}\n",
@@ -65,7 +75,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +296,7 @@
+@@ -236,4 +306,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {

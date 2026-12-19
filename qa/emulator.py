@@ -18,14 +18,17 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
 parser.add_argument('--rom', type=Path, default=Path('private/ootfa-us12-plus.z64'))
 parser.add_argument('--prefix', type=Path, default=Path('/usr'), help='Debian Mupen64Plus prefix')
 parser.add_argument('--small', action='store_true', help='disable Expansion Pak')
+parser.add_argument('--model', type=int, choices=range(5),default=0)
+parser.add_argument('--child',action='store_true')
 args = parser.parse_args()
+if args.test!='atelier' and (args.child or args.model): parser.error('--model and --child require atelier')
 sys.path.insert(0, str(args.ref/'scripts'))
 from emulator_fixture import configuration
 
@@ -52,12 +55,16 @@ def prepare(data):
         struct.pack_into('>H', slot, 0x9C, 0x7102)
         struct.pack_into('>H', slot, 0x70, 0x1102)
         slot[0x68] = 0x3C
-        if args.test in ('assist','wheel'):
+        if args.test=='atelier' and args.child:
+            struct.pack_into('>I',slot,4,1)
+            struct.pack_into('>H',slot,0x66,0x34)
+            slot[0x68]=0x3B
+        if args.test in ('atelier','assist','wheel'):
             # Bow / nuts / bombs. The first two bottles have identical contents.
             slot[0x69:0x6F] = bytes([3,1,2,3,1,2])
             slot[0x74:0x8C] = bytes([0xff,1,2,3,4,5,0xff,8,9,11,12,13,
                                      0xff,15,0xff,17,18,19,20,20,21,24,45,0xff])
-            if args.test == 'assist':
+            if args.test in ('atelier','assist'):
                 slot[0x8e] = 17  # bombs on a private copy
         if args.test in entrances:
             struct.pack_into('>HH', slot, 0x2E, 0x100, 0x100)  # 16 hearts
@@ -78,6 +85,9 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'atelier':
+        import atelier_run
+        atelier_run.verify(trace,args.model,args.child)
     elif args.test == 'assist':
         options = {e['frame']:e['values'] for e in events('assist')}
         slots = {e['frame']:e for e in events('wheel')}
@@ -208,6 +218,10 @@ elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
     script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
+elif args.test == 'atelier':
+    import atelier_run
+    cfg = configuration(linker)
+    script, shots = atelier_run.inputs(folder,env,linker,args.model)
 elif args.test == 'assist':
     cfg = configuration(linker)
     env['QA_ASSIST'] = re.search(r'0x([0-9a-f]+) +gFaAssist\b',linker)[1]
