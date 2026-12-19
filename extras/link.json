@@ -1,0 +1,131 @@
+{
+  "field": {
+    "objects": {
+      "498": {
+        "material_bytes": {
+          "HairTex": 454,
+          "Tunic1Tex": 167,
+          "Tunic2Tex": 351,
+          "Tunic3Tex": 191
+        }
+      },
+      "502": {
+        "new_vertices": {
+          "HeadNear": 15,
+          "HatNear": 6,
+          "TorsoNear": 4,
+          "WaistNear": 4,
+          "LeftShoulderNear": 5,
+          "RightShoulderNear": 5,
+          "LeftHandNear": 6,
+          "RightHandNear": 6,
+          "LeftThighNear": 7,
+          "RightThighNear": 7,
+          "LeftFootNear": 2,
+          "RightFootNear": 2
+        },
+        "bytes_used": 2248,
+        "capacity": 4096,
+        "added_triangles": 138,
+        "material_bytes": {
+          "HeadTLUT": 194,
+          "TLUT6": 255,
+          "SkirtAndHatTex": 1570,
+          "CollarTex": 470
+        }
+      },
+      "503": {
+        "new_vertices": {
+          "HeadNear": 18,
+          "HatNear": 5,
+          "TorsoNear": 3,
+          "WaistNear": 11
+        },
+        "bytes_used": 1128,
+        "capacity": 1280,
+        "added_triangles": 74,
+        "material_bytes": {
+          "SkinTLUT": 190,
+          "HandTLUT": 61,
+          "WaistTex": 759
+        }
+      }
+    },
+    "unused_bytes": 50944,
+    "sha256": "eb1125ed9bce2879445a35f0f9c1804795686531040bc1f2c690a67b1f5d53e8",
+    "patches": {
+      "ootfa-us12-field-link-addon.bps": {
+        "source": "85c428025e558d3b5e1dcd8885b409dadfeff7d7e25ee41bbea21a48e0eb2fc6",
+        "sha256": "5d575be6c8ed631bac5035667751210fa1d87312bac825596d5033f6395197fd",
+        "size": 218791
+      },
+      "ootfa-us12-field-link.bps": {
+        "source": "49acd3885f13b0730119b78fb970911cc8aba614fe383368015c21565983368d",
+        "sha256": "5ac405895fd9086d686f2bb4a787eafdcde452f1d5dbeb02023aad362594afc1",
+        "size": 3426103
+      }
+    }
+  },
+  "remastered": {
+    "objects": {
+      "498": {
+        "material_bytes": {
+          "HairTex": 454,
+          "Tunic1Tex": 167,
+          "Tunic2Tex": 351,
+          "Tunic3Tex": 191
+        }
+      },
+      "502": {
+        "new_vertices": {
+          "HeadNear": 15,
+          "HatNear": 6,
+          "TorsoNear": 4,
+          "WaistNear": 4,
+          "LeftShoulderNear": 5,
+          "RightShoulderNear": 5,
+          "LeftHandNear": 6,
+          "RightHandNear": 6,
+          "LeftThighNear": 7,
+          "RightThighNear": 7,
+          "LeftFootNear": 2,
+          "RightFootNear": 2
+        },
+        "bytes_used": 2248,
+        "capacity": 4096,
+        "added_triangles": 138,
+        "material_bytes": {
+          "HeadTLUT": 194,
+          "TLUT6": 255,
+          "SkirtAndHatTex": 1570,
+          "CollarTex": 470
+        }
+      },
+      "503": {
+        "new_vertices": {
+          "HeadNear": 18,
+          "HatNear": 5,
+          "TorsoNear": 3,
+          "WaistNear": 11
+        },
+        "bytes_used": 1128,
+        "capacity": 1280,
+        "added_triangles": 74,
+        "material_bytes": {
+          "SkinTLUT": 190,
+          "HandTLUT": 61,
+          "WaistTex": 759
+        }
+      }
+    },
+    "unused_bytes": 51344,
+    "sha256": "14f822aa19ab7f7b26aec40a50ea9b2dc05f8fe836b3e60114d809dc77a28649",
+    "patches": {
+      "ootfa-us12-remastered-link-addon.bps": {
+        "source": "190e3124a5cb67530eeac13f7eaa6206e432cf66476fd96609fc09a912231d3d",
+        "sha256": "6bb27878afd1e93c712bb3e8f71377af0d10301263f3314673861ae9b1f3aead",
+        "size": 218623
+      }
+    }
+  }
+}

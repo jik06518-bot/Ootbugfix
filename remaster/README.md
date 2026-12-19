@@ -1,5 +1,7 @@
 # Ocarina of Time Persian Remastered برای Nintendo 64
 
+**[پچ آزمایشی جزئیات بیشتر لینک برای هر دو سن](../extras/LINK.md)** · نسخهٔ کامل و افزونهٔ گرافیکی برای دو ساخت فارسی ۱٫۲
+
 **نسخهٔ هدف USA 1.2 است.** برای نصب از ابتدا فقط [پچ کامل فارسی و گرافیک](https://github.com/jik06518-bot/Ootbugfix/raw/refs/heads/main/remaster/ootfa-us12-remastered.bps) را بگیرید. اگر مدل‌های قبلی را ترجیح می‌دهید، [Plus با نقشهٔ قهوه‌ای](MAP.md) هم در دسترس است. ترجمه، چیت باکس و تنظیمات Plus در هر دو گزینه یکسان‌اند.
 
 ## انتخاب فایل
