@@ -2,7 +2,7 @@
 from pathlib import Path
 import tempfile
 import subprocess
-from .prepare import ROOT, reader, pages, SCOPE
+from .prepare import ROOT, reader, pages, wheel, SCOPE
 
 
 def host(tree):
@@ -10,6 +10,9 @@ def host(tree):
     message=text[text.index('u8 Message_ShouldAdvance(PlayState* play)'):text.index('\n/**',text.index('u8 Message_ShouldAdvance(PlayState* play)'))]
     scope=pages((tree/SCOPE/'z_kaleido_scope.c').read_text())
     branch=scope[scope.index('case PAUSE_MAIN_STATE_SWITCHING_PAGE:'):scope.index('case PAUSE_MAIN_STATE_SONG_PLAYBACK:',scope.index('case PAUSE_MAIN_STATE_SWITCHING_PAGE:'))]
+    radial=wheel((tree/'src/code/ootfa_wheel.inc').read_text())
+    age=radial[radial.index('static s32 Fa_WrongAge'):radial.index('static u8 Wheel_Item')]
+    panel=(ROOT/'panel.inc').read_text().split('\n',1)[1]
     source=r'''
 #include <assert.h>
 #include <stdint.h>
@@ -41,7 +44,8 @@ static void Wheel_Equip(PlayState* p){
 }
 ''' + (ROOT/'wheel.inc').read_text() + (ROOT/'read.inc').read_text()+message+r'''
 enum { PAGE_SWITCH_NSTEPS=16, PAUSE_MAIN_STATE_SWITCHING_PAGE=1 };
-int gFaPageSpeed,R_PAUSE_PAGE_SWITCH_FRAME_ADVANCE_ON,calls;
+u8 gFaPageSpeed;
+int R_PAUSE_PAGE_SWITCH_FRAME_ADVANCE_ON,calls;
 typedef struct {int mainState;} Pause;
 Pause state;
 void KaleidoScope_UpdatePageSwitch(PlayState* play, Input* input) {
@@ -53,7 +57,31 @@ static void step(PlayState* play) {
 ''' + branch + r'''
     }
 }
+enum { SLOT_SLINGSHOT, SLOT_BOOMERANG, SLOT_DEKU_STICK, SLOT_TRADE_CHILD, SLOT_BOW,
+       SLOT_HOOKSHOT, SLOT_HAMMER, SLOT_TRADE_ADULT, SLOT_BOMB };
+enum { AT_PAD, AT_CHEATS, AT_RUN, AT_JUMP, FA_TAP=0 };
+static u8 gFaBlade,gAt[4],gAtMuted,gFaAssist[1];
+''' + age + panel + r'''
+static void check_controls(void) {
+    for (adult=0; adult<2; adult++) {
+        for (int i=0; i<=SLOT_BOMB; i++) {
+            assert(Fa_WrongAge(i)==(adult ? i<=SLOT_TRADE_CHILD : i>=SLOT_BOW && i<=SLOT_TRADE_ADULT));
+        }
+    }
+    adult=0;
+    for (int i=0;i<FA_LIVE_ROWS;i++) {
+        u8* value=Fa_Value(i);
+        assert(!*value);
+        Fa_Change(i,1);
+        assert(*value==(i==0 ? 3 : i==1 ? 2 : 1));
+        if (i==3) assert(gFaAssist[FA_TAP] && gAt[AT_PAD]);
+        if (i==4) gAtMuted=1;
+        Fa_Change(i,0);
+        assert(!*value && !gAtMuted);
+    }
+}
 int main(void){
+    check_controls();
     PlayState p={0};
     ItemEquips* e=&gSaveContext.save.info.equips;
     e->buttonItems[0]=60;
@@ -85,6 +113,11 @@ int main(void){
     p.state.input[0].press.button=BTN_B;
     p.csCtx.state=1; assert(Message_ShouldAdvance(&p)); p.csCtx.state=0;
     p.msgCtx.textboxEndType=3; assert(Message_ShouldAdvance(&p)); p.msgCtx.textboxEndType=0;
+    p.msgCtx.msgMode=MSGMODE_TEXT_AWAIT_INPUT;
+    p.transitionMode=1; assert(Message_ShouldAdvance(&p)); p.transitionMode=0;
+    sTextIsCredits=1; assert(Message_ShouldAdvance(&p)); sTextIsCredits=0;
+    p.msgCtx.textBoxType=3; assert(Message_ShouldAdvance(&p)); p.msgCtx.textBoxType=0;
+    gSaveContext.minigameState=1; assert(Message_ShouldAdvance(&p)); gSaveContext.minigameState=0;
     p.msgCtx.msgMode=40; assert(Message_ShouldAdvance(&p));
     for (gFaPageSpeed=0;gFaPageSpeed<3;gFaPageSpeed++) {
         state.mainState=1;calls=0;
@@ -101,7 +134,7 @@ int main(void){
         subprocess.run(['cc','-xc','-std=c99','-fsanitize=undefined,bounds','-fno-sanitize-recover=all',
                         '-','-o',exe],input=source,text=True,check=True)
         subprocess.run([exe],check=True)
-    print('Guarded C and pad undo, reading exclusions, native 8/4/1 page updates OK')
+    print('Age and control options, guarded C and pad undo, reading exclusions, native 8/4/1 page updates OK')
 
 
 if __name__=='__main__':
