@@ -12,6 +12,7 @@ wallet = hud[hud.index('if (gSaveContext.rupeeAccumulator != 0)'):hud.index('swi
 boots = player[player.index('static void Ootfa_QuickBoots'):player.index('void Player_Update(Actor* thisx, PlayState* play) {')]
 look = player[player.index('static s16 Ootfa_LookAxis'):player.index('s16 func_8084ABD8(PlayState* play, Player* this, s32 arg2, s16 arg3) {')]
 dim = hud[hud.index('static s32 Ootfa_ItemDim'):hud.index('void Interface_Draw(PlayState* play)')]
+dim = dim.split('extern u32 gOotfaSecretTick;')[0]  # Field HUD assets are outside the function under test.
 heart = health[health.index('void Health_UpdateBeatingHeart('):health.index('u32 Health_IsCritical(')]
 prefs = (tree.parent/'include/ootfa_settings.h').read_text().replace('#include "ultra64.h"', '')
 code = Path(__file__).with_suffix('.c').read_text().replace('/* INSERT */', '\n'.join((

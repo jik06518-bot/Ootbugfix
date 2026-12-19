@@ -1,0 +1,435 @@
+--- a/include/ootfa_settings.h
++++ b/include/ootfa_settings.h
+@@ -48,6 +48,9 @@
+ // Six pause-only controls, never written to SRAM. Zero keeps vanilla behaviour.
+ enum { FA_LOOK_X, FA_LOOK_Y, FA_MIRROR, FA_DEADZONE, FA_BUTTON_DIM, FA_MAP_DIM, FA_TUNE_COUNT };
+ extern u8 gOotfaTune[FA_TUNE_COUNT];
++// Session-only settings. Zero is the original behavior for every feature.
++enum { FA_FISH, FA_DAMAGE, FA_TRAIL, FA_MOBILE, FA_QUIET, FA_TAP, FA_ASSIST_COUNT };
++extern u8 gFaAssist[FA_ASSIST_COUNT];
+ u16 Ootfa_DimAlpha(u16 alpha, s32 mode);
+ void Ootfa_UpdateHUDPalette(void);
+ void Ootfa_KeepOptions(void);
+--- a/src/code/ootfa_preferences.inc
++++ b/src/code/ootfa_preferences.inc
+@@ -31,6 +31,7 @@
+ static u8 sFaOriginalView;
+ static u8 sFaTemporary;
+ u8 gOotfaTune[FA_TUNE_COUNT];
++u8 gFaAssist[FA_ASSIST_COUNT];
+
+ u16 Ootfa_DimAlpha(u16 alpha, s32 mode) {
+     if (mode == 1) return (alpha * 3 + 2) >> 2;
+@@ -49,6 +50,7 @@
+ void Ootfa_RestoreOptions(void) {
+     s32 i;
+     for (i = 0; i < FA_TUNE_COUNT; i++) gOotfaTune[i] = 0;
++    for (i = 0; i < FA_ASSIST_COUNT; i++) gFaAssist[i] = 0;
+     if (sFaTemporary) {
+         gOotfaOptions = sFaOriginalOptions;
+         gOotfaView = sFaOriginalView;
+--- a/src/code/z_construct.c
++++ b/src/code/z_construct.c
+@@ -230,6 +230,17 @@
+         R_C_BTN_COLOR(0) = 255;
+         R_C_BTN_COLOR(1) = 198;
+         R_C_BTN_COLOR(2) = 38;
++    }
++    if (gFaAssist[FA_MOBILE]) {
++        R_A_BTN_COLOR(0) = 56;
++        R_A_BTN_COLOR(1) = 151;
++        R_A_BTN_COLOR(2) = 255;
++        R_B_BTN_COLOR(0) = 28;
++        R_B_BTN_COLOR(1) = 203;
++        R_B_BTN_COLOR(2) = 105;
++        R_C_BTN_COLOR(0) = 255;
++        R_C_BTN_COLOR(1) = 208;
++        R_C_BTN_COLOR(2) = 55;
+     }
+ }
+
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -2254,8 +2254,15 @@
+     UNUSED_NDEBUG u16 healthLevel;
+
+     if (amount < 0 && FA_CHEAT(FA_LIFE)) return true;
+-    if (amount < 0 && FA_ENABLED(FA_HARD)) {
+-        amount = amount < -16384 ? -32768 : amount * 2;
++    if (amount < 0) {
++        s32 mode = gFaAssist[FA_DAMAGE];
++        if (mode == 1) {
++            amount = -((1 - (s32)amount) / 2);
++        } else if (mode == 3) {
++            amount = amount < -8192 ? -32768 : amount * 4;
++        } else if (mode == 2 || FA_ENABLED(FA_HARD)) {
++            amount = amount < -16384 ? -32768 : amount * 2;
++        }
+     }
+
+     PRINTF(T("＊＊＊＊＊  増減=%d (now=%d, max=%d)  ＊＊＊", "*****  Fluctuation=%d (now=%d, max=%d)  ***"), amount,
+--- a/src/overlays/actors/ovl_Fishing/z_fishing.c
++++ b/src/overlays/actors/ovl_Fishing/z_fishing.c
+@@ -5,6 +5,7 @@
+  */
+
+ #include "z_fishing.h"
++#include "ootfa_settings.h"
+
+ #include "src/overlays/actors/ovl_En_Kanban/z_en_kanban.h"
+ #include "assets/objects/object_fish/object_fish.h"
+@@ -3429,7 +3430,9 @@
+                 ((Rand_ZeroOne() < (this->perception * multiplier)) || ((this->isLoach + 1) == KREG(69))))
+ #else
+             if (((this->timerArray[0] == 1) || (Rand_ZeroOne() < chance)) &&
+-                (Rand_ZeroOne() < (this->perception * multiplier)))
++                ((Rand_ZeroOne() < (this->perception * multiplier)) ||
++                 (gFaAssist[FA_FISH] && sLureWigglePosY == 0.0f && !sLureMoveDelay &&
++                  !CHECK_BTN_ANY(input->cur.button, BTN_A | BTN_B))))
+ #endif
+             {
+                 if (this->isLoach == 0) {
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_map.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_map.c
+@@ -1,4 +1,5 @@
+ #include "z_kaleido_scope.h"
++#include "ootfa_settings.h"
+
+ #include "attributes.h"
+ #include "gfx.h"
+@@ -333,6 +334,7 @@
+         mapBgPulseB -= stepB;
+
+         rgba16 = ((mapBgPulseR & 0x1F) << 11) | ((mapBgPulseG & 0x1F) << 6) | ((mapBgPulseB & 0x1F) << 1) | 1;
++        if (gFaAssist[FA_QUIET]) rgba16 = GPACK_RGBA5551(32, 215, 164, 1);
+         interfaceCtx->mapPalette[28] = (rgba16 & 0xFF00) >> 8;
+         interfaceCtx->mapPalette[29] = rgba16 & 0xFF;
+
+--- a/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
++++ b/src/overlays/misc/ovl_kaleido_scope/z_kaleido_scope.c
+@@ -1165,7 +1165,7 @@
+             gDPPipeSync(POLY_OPA_DISP++);
+             gDPSetCombineLERP(POLY_OPA_DISP++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0,
+                               PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+-            if (FA_ENABLED(FA_CONTRAST)) {
++            if (FA_ENABLED(FA_CONTRAST) || gFaAssist[FA_QUIET] || gFaAssist[FA_MOBILE]) {
+                 gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 230, 94, 255);
+                 gDPSetEnvColor(POLY_OPA_DISP++, 5, 15, 38, 255);
+             } else {
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -833,9 +833,9 @@
+     gDPSetCombineLERP(gfx++, PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0, PRIMITIVE,
+                       ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0);
+
+-    if (FA_ENABLED(FA_CONTRAST) && msgCtx->msgMode == MSGMODE_TEXT_DONE &&
+-        (msgCtx->textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE ||
+-         msgCtx->textboxEndType == TEXTBOX_ENDTYPE_3_CHOICE)) {
++    if (gFaAssist[FA_QUIET] || ((FA_ENABLED(FA_CONTRAST) || gFaAssist[FA_MOBILE]) &&
++        msgCtx->msgMode == MSGMODE_TEXT_DONE && (msgCtx->textboxEndType == TEXTBOX_ENDTYPE_2_CHOICE ||
++         msgCtx->textboxEndType == TEXTBOX_ENDTYPE_3_CHOICE))) {
+         // Keep the original cursor geometry, Persian row positions and confirmation logic.
+         gDPSetPrimColor(gfx++, 0, 0, 255, 232, 117, 255);
+         gDPSetEnvColor(gfx++, 52, 23, 7, 255);
+--- a/src/overlays/misc/ovl_kaleido_scope/ootfa_cheatbox.inc
++++ b/src/overlays/misc/ovl_kaleido_scope/ootfa_cheatbox.inc
+@@ -5,6 +5,14 @@
+ static u8 sFaChoice;
+ static s8 sFaLastAxis;
+ static u8 sFaQuickTab;
++#define FA_PAGES 5
++#define FA_RESET_TIME 16
++static u8 sFaResetHold;
++static u8 sFaLastRow[FA_PAGES];
++static const u8 sFaExtraCount[FA_ASSIST_COUNT] = { 2,4,4,2,2,2 };
++static const u8 sFaExtraValue[FA_ASSIST_COUNT][4] = {
++    { 0,1 }, { 2,19,20,21 }, { 2,22,23,24 }, { 0,1 }, { 0,1 }, { 0,1 }
++};
+ // Order matches FA_LOOK_X through FA_MAP_DIM. Index into the value masks
+ // rather than baking an extra copy of common labels into the overlay.
+ static const u8 sFaTuneCounts[FA_TUNE_COUNT] = { 3, 3, 2, 3, 4, 3 };
+@@ -14,6 +22,7 @@
+ };
+
+ static s32 Ootfa_PanelRows(void) {
++    if (sFaQuickTab == 4) return FA_ASSIST_COUNT;
+     return sFaQuickTab == 3 ? FA_TUNE_COUNT : 9;
+ }
+
+@@ -47,6 +56,7 @@
+     u16 press = input->press.button;
+     s8 axis = input->rel.stick_y > 35 ? 1 : (input->rel.stick_y < -35 ? -1 : 0);
+
++    if (!gOotfaBoxOpen || input->cur.button != BTN_R) sFaResetHold = 0;
+     if (pause->state != PAUSE_STATE_MAIN || pause->debugState != PAUSE_DEBUG_STATE_CLOSED ||
+         (pause->mainState != PAUSE_MAIN_STATE_IDLE && pause->mainState != PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG)) {
+         gOotfaBoxOpen = false;
+@@ -61,9 +71,12 @@
+     } else if (press & (BTN_B | BTN_L | BTN_START)) {
+         gOotfaBoxOpen = false;
+     } else if (press & (BTN_Z | BTN_CLEFT | BTN_CRIGHT)) {
+-        sFaQuickTab = (sFaQuickTab + ((press & BTN_CRIGHT) ? 3 : 1)) % 4;
+-        sFaChoice = 0;
+-    } else if (press & BTN_R) {
++        sFaLastRow[sFaQuickTab] = sFaChoice;
++        sFaQuickTab = (sFaQuickTab + ((press & BTN_CRIGHT) ? FA_PAGES - 1 : 1)) % FA_PAGES;
++        sFaChoice = sFaLastRow[sFaQuickTab];
++    } else if (input->cur.button == BTN_R) {
++        // Require a continuous hold, reset once, and cancel on any other input.
++        if (sFaResetHold == FA_RESET_TIME || ++sFaResetHold < FA_RESET_TIME) return true;
+         if (sFaQuickTab == 0) {
+             gOotfaCheats = 0;
+             gOotfaOutfit = 0;
+@@ -76,7 +89,12 @@
+     } else if ((press & BTN_DDOWN) || (axis < 0 && sFaLastAxis >= 0)) {
+         sFaChoice = (sFaChoice + 1) % Ootfa_PanelRows();
+     } else if (press & (BTN_A | BTN_DLEFT | BTN_DRIGHT)) {
+-        if (sFaQuickTab == 3) {
++        if (sFaQuickTab == 4) {
++            s32 n = sFaExtraCount[sFaChoice];
++            s32 step = (press & BTN_DLEFT) ? n-1 : 1;
++            gFaAssist[sFaChoice] = (gFaAssist[sFaChoice] + step) % n;
++            if (sFaChoice == FA_MOBILE) Ootfa_UpdateHUDPalette();
++        } else if (sFaQuickTab == 3) {
+             s32 count = sFaTuneCounts[sFaChoice];
+             s32 step = (press & BTN_DLEFT) ? count - 1 : 1;
+             gOotfaTune[sFaChoice] = (gOotfaTune[sFaChoice] + step) % count;
+@@ -109,18 +127,18 @@
+     gDPSetRenderMode(gfx++, G_RM_CLD_SURF, G_RM_CLD_SURF2);
+     gDPSetCombineMode(gfx++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+     gfx = Ootfa_Box(gfx, 29, 15, 262, 210, 0x6199AF);
+-    gfx = Ootfa_Box(gfx, 30, 16, 260, 208, 0x07152C);
++    gfx = Ootfa_Box(gfx, 30, 16, 260, 208, gFaAssist[FA_MOBILE] ? 0x020F21 : 0x07152C);
+     gfx = Ootfa_Box(gfx, 36, 39, 248, 1, 0x476A85);
+-    // Four right-to-left page marks. Shape as well as color shows the current tab.
+-    for (i = 0; i < 4; ++i) {
++    // Right-to-left page marks. Shape and color show the current tab.
++    for (i = 0; i < FA_PAGES; ++i) {
+         s32 active = sFaQuickTab == i;
+-        gfx = Ootfa_Box(gfx, 228 - 62*i, active ? 37 : 38, 48, active ? 3 : 2,
++        gfx = Ootfa_Box(gfx, 236 - 50*i, active ? 37 : 38, 40, active ? 3 : 2,
+                         active ? gold : 0x537387);
+     }
+     for (i = 0; i < rows; ++i) {
+         s32 y = 42 + i * 18;
+         if (sFaChoice == i) {
+-            gfx = Ootfa_Box(gfx, 36, y, 248, 18, 0x245478);
++            gfx = Ootfa_Box(gfx, 36, y, 248, 18, gFaAssist[FA_MOBILE] ? 0x0C5366 : 0x245478);
+             gfx = Ootfa_Box(gfx, 280, y, 4, 18, gold);
+         } else if (i & 1) {
+             gfx = Ootfa_Box(gfx, 36, y, 248, 18, 0x15304D);
+@@ -132,6 +150,11 @@
+     }
+     gfx = Ootfa_Box(gfx, 36, 205, 248, 1, 0x476A85);
+     gDPPipeSync(gfx++);
++    if (sFaResetHold) {
++        gfx = Ootfa_Box(gfx, 284 - 15*sFaResetHold, 202, 15*sFaResetHold, 3,
++                        sFaResetHold == FA_RESET_TIME ? 0x70F0AD : 0xFFB151);
++        gDPPipeSync(gfx++);
++    }
+     gDPSetTextureFilter(gfx++, G_TF_POINT);
+     gDPSetCombineLERP(gfx++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0,
+                       0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
+@@ -140,19 +163,21 @@
+     gfx = Ootfa_Label(gfx, &sFaCheatTitle[1], 46, 28, 0xB9F5FF);
+     for (i = 0; i < rows; ++i) {
+         s32 value = i == 8 ? 2 + gOotfaOutfit : FA_CHEAT(1 << i);
+-        if (sFaQuickTab == 3) {
++        if (sFaQuickTab == 4) {
++            value = sFaExtraValue[i][gFaAssist[i]];
++        } else if (sFaQuickTab == 3) {
+             value = sFaTuneValues[i][gOotfaTune[i]];
+         } else if (sFaQuickTab) {
+             value = Ootfa_QuickValue(9 * (sFaQuickTab - 1) + i);
+         }
+-        t = &sFaCheatRows[9 * sFaQuickTab + i];
++        t = &sFaCheatRows[(sFaQuickTab == 4 ? 27 + FA_TUNE_COUNT : 9 * sFaQuickTab) + i];
+         gfx = Ootfa_Label(gfx, t, 271 - t->ink, 51 + 18 * i, 0xFFFFFF);
+         t = &sFaCheatValues[value];
+         gfx = Ootfa_Label(gfx, t, 94 - t->ink / 2, 51 + 18 * i,
+                           sFaChoice == i ? gold : (value == 1 ? 0x83FFBF : 0xC8DDEC));
+     }
+-    if (sFaQuickTab == 3) {
+-        t = &sFaTuneHint[sFaChoice];
++    if (sFaQuickTab >= 3) {
++        t = &sFaTuneHint[(sFaQuickTab - 3) * FA_TUNE_COUNT + sFaChoice];
+         gfx = Ootfa_Label(gfx, t, 160 - t->ink / 2, 178, 0xB9F5FF);
+     }
+     for (i = 0; i < 4; i++) {
+--- a/src/code/ootfa_wheel.inc
++++ b/src/code/ootfa_wheel.inc
+@@ -2,12 +2,34 @@
+ #include "gfx_setupdl.h"
+ #include "ootfa_panel.h"
+ #include "ootfa_wheel_art.inc"
++#include "ootfa_wheel_labels.inc"
+
+ #define WHEEL_OPEN 4
+ #define WHEEL_EDGE 20
+
+ static u8 sWheelHold, sWheelPage, sWheelButton;
+ static s8 sWheelPick;
++static u8 sWheelClear;
++
++// Tint the sword trail, never the damage collider or the shared model bank.
++static void Fa_SwordTrail(PlayState* play) {
++    static const u8 colors[][3] = { {255,255,255}, {96,224,255}, {255,96,44}, {91,254,144} };
++    static u8 changed;
++    Player* p = GET_PLAYER(play);
++    EffectBlure* blur;
++    s32 color = gFaAssist[FA_TRAIL];
++    s32 i;
++    if ((!color && !changed) || !p || p->meleeWeaponEffectIndex >= TOTAL_EFFECT_COUNT) return;
++    if (p->heldItemAction < PLAYER_IA_SWORD_MASTER || p->heldItemAction > PLAYER_IA_SWORD_BIGGORON) color = 0;
++    if (!color && !changed) return;
++    blur = Effect_GetByIndex(p->meleeWeaponEffectIndex);
++    if (!blur) return;
++    for (i = 0; i < 3; i++) {
++        blur->p1StartColor[i] = blur->p2StartColor[i] = colors[color][i];
++        blur->p1EndColor[i] = blur->p2EndColor[i] = colors[color][i];
++    }
++    changed = color;
++}
+ static u8 sWheelItems[8];
+ static u8 sWheelBlocked[8];
+ static u16 sWheelIcons[8][WHEEL_EDGE * WHEEL_EDGE] ALIGNED(16);
+@@ -58,6 +80,12 @@
+ static void Wheel_Equip(PlayState* play) {
+     ItemEquips* e = &gSaveContext.save.info.equips;
+     s32 slot, id, i;
++    if (sWheelClear) {
++        e->buttonItems[sWheelButton] = ITEM_NONE;
++        e->cButtonSlots[sWheelButton-1] = SLOT_NONE;
++        SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
++        return;
++    }
+     if (sWheelPick < 0) return;
+     slot = Wheel_Slot(sWheelPick);
+     id = Wheel_Item(play, slot);
+@@ -122,6 +150,8 @@
+ static s32 Wheel_Input(PlayState* play) {
+     Input* in = &play->state.input[0];
+     u16 pressed = in->press.button;
++    s32 tap = gFaAssist[FA_TAP];
++    s32 sector;
+     if (!sWheelHold && (!(pressed & BTN_L) || in->cur.button != BTN_L)) return false;
+     if (!Wheel_Allowed(play)) {
+         sWheelHold = 0;
+@@ -138,19 +168,31 @@
+             return false;
+         }
+         in->press.button &= ~BTN_L;
+-        if (++sWheelHold < WHEEL_OPEN) return false;
++        if (!tap && ++sWheelHold < WHEEL_OPEN) return false;
++        sWheelHold = WHEEL_OPEN;
++        pressed = 0;
++        sWheelClear = 0;
++        sWheelPick = -1;
+         sWheelPage = 0;
+         sWheelButton = 2;
+         Wheel_Load(play);
+     }
+-    sWheelPick = Wheel_Sector(in->cur.stick_x, in->cur.stick_y);
++    sector = Wheel_Sector(in->cur.stick_x, in->cur.stick_y);
++    if (!tap || sector >= 0) sWheelPick = sector;
+     if (pressed & (BTN_B | BTN_START)) {
+         sWheelHold = 0;
+-    } else if (!(in->cur.button & BTN_L)) {
++    } else if (tap && (pressed & BTN_Z)) {
++        sWheelHold = 0;
++        in->press.button = BTN_L;
++        return true;
++    } else if (tap ? (pressed & (BTN_A | BTN_L)) : !(in->cur.button & BTN_L)) {
+         Wheel_Equip(play);
+         sWheelHold = 0;
+     } else {
++        if (pressed & BTN_CUP) sWheelClear ^= 1;
+         if (pressed & BTN_R) {
++            sWheelClear = 0;
++            if (tap) sWheelPick = -1;
+             sWheelPage ^= 1;
+             Wheel_Load(play);
+         }
+@@ -165,6 +207,48 @@
+ static Gfx* Wheel_Text(Gfx* gfx, s32 label, s32 x, s32 y, u32 rgb) {
+     const FaLabel* t = &sWheelText[label];
+     return Ootfa_Label(gfx, t, x - t->width/2, y, rgb);
++}
++
++// Render counts from the selected inventory slot, not the current C item.
++static s32 Wheel_Ammo(s32 slot) {
++    s32 n;
++    if (slot != SLOT_BOW && slot != SLOT_SLINGSHOT && slot != SLOT_DEKU_NUT &&
++        slot != SLOT_DEKU_STICK && slot != SLOT_BOMB && slot != SLOT_BOMBCHU) return -1;
++    n = gSaveContext.save.info.inventory.ammo[slot];
++    return n < 0 ? 0 : n > 99 ? 99 : n;
++}
++
++static Gfx* Wheel_Info(Gfx* g) {
++    ItemEquips* e = &gSaveContext.save.info.equips;
++    s32 i, n, slot, label = -1;
++    const FaLabel* t;
++    if (sWheelClear) label = 7;
++    else if (sWheelPick >= 0 && sWheelItems[sWheelPick] != ITEM_NONE) {
++        slot = Wheel_Slot(sWheelPick);
++        if (sWheelBlocked[sWheelPick]) label = 0;
++        else {
++            for (i = 0; i < 3; i++) {
++                if (e->buttonItems[i+1] != ITEM_NONE && e->cButtonSlots[i] == slot) label = 2+i;
++            }
++        }
++        n = Wheel_Ammo(slot);
++        if (n >= 0) {
++            if (n > 9) g = Ootfa_Label(g, &sFaCount[n/10], 150, 130, 0xFFE285);
++            g = Ootfa_Label(g, &sFaCount[n%10], n > 9 ? 161 : 156, 130, n ? 0xFFE285 : 0xFF897C);
++            if (!n && !sWheelBlocked[sWheelPick] && label == -1) label = 6;
++        }
++    }
++    if (label >= 0) {
++        t = &sFaWheelInfo[label];
++        g = Ootfa_Label(g, t, 160-t->ink/2, 20, label == 7 ? 0xFF9771 : 0xFFF0C2);
++    }
++    if (gFaAssist[FA_TAP]) {
++        t = &sFaWheelInfo[5];
++        g = Ootfa_Label(g, t, 269-t->ink/2, 103, 0xFFE38B);
++        t = &sFaWheelInfo[8];
++        g = Ootfa_Label(g, t, 269-t->ink/2, 123, 0xFFFFFF);
++    }
++    return g;
+ }
+
+ static void Wheel_Draw(PlayState* play) {
+@@ -181,6 +265,7 @@
+     gDPSetCombineMode(g++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
+     gDPSetPrimColor(g++, 0, 0, 5, 12, 19, 144);
+     gDPFillRectangle(g++, 0, 0, 320, 240);
++    if (gFaAssist[FA_TAP]) g = Ootfa_Box(g, 239, 89, 61, 47, 0x102331);
+     g = Ootfa_Box(g, 50, 201, 220, 24, 0x102331);
+     g = Ootfa_Box(g, 50, 201, 220, 1, 0xCCAE72);
+     gDPPipeSync(g++);
+@@ -214,10 +299,11 @@
+         gSPTextureRectangle(g++, x*4, y*4, (x+size)*4, (y+size)*4, G_TX_RENDERTILE,
+                             0, 0, 32768/size, 32768/size);
+     }
+-    g = Wheel_Text(g, sWheelPage, 160, 101, 0xFFDC82);
++    g = Wheel_Info(g);
++    g = Wheel_Text(g, sWheelPage, 160, 96, 0xFFDC82);
+     g = Wheel_Text(g, sWheelPick >= 0 && sWheelBlocked[sWheelPick] ? 7 :
+                    sWheelPick >= 0 && sWheelItems[sWheelPick] == ITEM_NONE ? 8 : 1 + sWheelButton,
+-                   160, 121, 0xFFFFFF);
++                   160, 113, 0xFFFFFF);
+     g = Wheel_Text(g, 10, 252, 214, 0xFFDC82);
+     g = Wheel_Text(g, 5, 225, 214, 0xFFFFFF);
+     g = Wheel_Text(g, 12, 193, 214, 0xFFDC82);
+--- a/src/code/z_play.c
++++ b/src/code/z_play.c
+@@ -1490,6 +1490,9 @@
+
+     PLAY_LOG(4583);
+
++    if (gSaveContext.gameMode == GAMEMODE_NORMAL && !IS_PAUSED(&this->pauseCtx)) {
++        Fa_SwordTrail(this);
++    }
+     Play_Draw(this);
+
+     PLAY_LOG(4587);

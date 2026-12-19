@@ -37,11 +37,11 @@ def checked(data, expected, label):
     return data
 
 
-def offset(file, pos, field, player_data_shift=0):
+def offset(file, pos, field, player_data_shift=0, player_code_shift=0):
     """USA 1.0 -> 1.2. Offsets relative to each decompressed file, not ROM."""
     if file==27:
         if 0x69110<=pos<=0x6a810:
-            return pos+(0xcb4 if field else 0xac4)
+            return pos+player_code_shift+(0xcb4 if field else 0xac4)
         if 0xe65a0<=pos<=0xe696c:
             return pos+player_data_shift+(0x4d50 if field else 0x4b50)
         if 0xe6a38<=pos<=0xe6b74:
@@ -53,7 +53,7 @@ def offset(file, pos, field, player_data_shift=0):
     raise ValueError(f'Unmapped word in {file} at {pos:#x}')
 
 
-def translate(file, original, donor, target, field, player_data_shift=0):
+def translate(file, original, donor, target, field, player_data_shift=0, player_code_shift=0):
     """Transfer segmented pointers and tunic colors. Keep Rev 2 register allocation."""
     if len(original)!=len(donor) or len(original)%4:
         raise ValueError('Bad donor segment size')
@@ -63,7 +63,7 @@ def translate(file, original, donor, target, field, player_data_shift=0):
         if original[j:j+4]==donor[j:j+4]:
             continue
         a,b=(struct.unpack_from('>I',d,j)[0] for d in (original,donor))
-        where=offset(file,j,field,player_data_shift)
+        where=offset(file,j,field,player_data_shift,player_code_shift)
         old=struct.unpack_from('>I',target,where)[0]
         if (file==27 and j<0x80000) or file in (120,238):
             # LUI / ADDIU: replace only the immediate. Several Rev 2
@@ -87,7 +87,7 @@ def chunk(rom, entry):
     return rom[entry.rom_start:end(entry)]
 
 
-def transplant(base, clean, donor, field, player_data_shift=0):
+def transplant(base, clean, donor, field, player_data_shift=0, player_code_shift=0):
     d0,d1,old=(read_dma_table(r,t) for r,t in ((clean,0x7430),(donor,0x7430),(base,DMA)))
     if not len(d0)==len(d1)==len(old)==1510 or not verify_crc6105(base):
         raise ValueError('Invalid DMA or checksum')
@@ -99,7 +99,7 @@ def transplant(base, clean, donor, field, player_data_shift=0):
                 raise ValueError('Player object size differs')
             updates[i]=y
         else:
-            updates[i]=translate(i,x,y,current,field,player_data_shift)
+            updates[i]=translate(i,x,y,current,field,player_data_shift,player_code_shift)
     out=bytearray(base)
     cursor=old[min(updates)].rom_start
     for i in range(min(updates),len(old)):

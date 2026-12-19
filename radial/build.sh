@@ -8,7 +8,12 @@ flips=$(realpath "${3:?Flips executable}")
 cd "$repo"
 py="$source_tree/.venv/bin/python"
 export PYTHONPATH="$repo:$ref/src"
-work="$repo/private/wheel"
+profile=${4:-wheel}
+case "$profile" in
+    wheel|refine) ;;
+    *) echo 'Expected wheel or refine' >&2; exit 2 ;;
+esac
+work="$repo/private/$profile"
 mkdir -p "$work/private"
 for version in us10 us12; do
     test -f "$repo/private/$version.z64"
@@ -23,11 +28,21 @@ trap 'rm -rf -- "$tree"' EXIT
 cp -a --reflink=auto "$source_tree/." "$tree/"
 git -C "$tree" apply --no-index "$repo/extras/field.patch" "$repo/radial/hooks.patch"
 cp radial/ootfa_wheel.inc "$tree/src/code/"
-"$py" -c 'from radial.art import generate; from pathlib import Path; import sys
+if [[ "$profile" == refine ]]; then
+    git -C "$tree" apply --no-index "$repo/refine/features.patch"
+    "$py" -m refine.assets "$tree" "$ref"
+    python3 qa/comfort.py "$tree"
+    python3 refine/check.py "$tree"
+else
+    "$py" -c 'from radial.art import generate; from pathlib import Path; import sys
 generate(Path(sys.argv[1]),Path(sys.argv[2]))' "$tree/src/code/ootfa_wheel_art.inc" "$ref"
+fi
 make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0
+if [[ "$profile" == refine ]]; then
+    git -C "$tree" apply --no-index -R "$repo/refine/features.patch"
+fi
 # The base packager validates the Plus source stack independently.
 git -C "$tree" apply --no-index -R "$repo/radial/hooks.patch" "$repo/extras/field.patch"
 (cd "$work" && "$py" "$repo/package12.py" "$tree" "$ref" --plus)
 cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/wheel.map"
-"$py" -m radial.pack "$ref" "$flips"
+"$py" -m radial.pack "$ref" "$flips" --profile "$profile"

@@ -18,7 +18,7 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -52,11 +52,13 @@ def prepare(data):
         struct.pack_into('>H', slot, 0x9C, 0x7102)
         struct.pack_into('>H', slot, 0x70, 0x1102)
         slot[0x68] = 0x3C
-        if args.test == 'wheel':
+        if args.test in ('assist','wheel'):
             # Bow / nuts / bombs. The first two bottles have identical contents.
             slot[0x69:0x6F] = bytes([3,1,2,3,1,2])
             slot[0x74:0x8C] = bytes([0xff,1,2,3,4,5,0xff,8,9,11,12,13,
                                      0xff,15,0xff,17,18,19,20,20,21,24,45,0xff])
+            if args.test == 'assist':
+                slot[0x8e] = 17  # bombs on a private copy
         if args.test in entrances:
             struct.pack_into('>HH', slot, 0x2E, 0x100, 0x100)  # 16 hearts
             if args.test == 'magic':
@@ -76,6 +78,16 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'assist':
+        options = {e['frame']:e['values'] for e in events('assist')}
+        slots = {e['frame']:e for e in events('wheel')}
+        assert options[2400] == [0]*6
+        assert options[3390] == options[3480] == options[4680] == [1]*6
+        assert options[5280] == [0]*6
+        for at in [3990,4080,4260]:
+            assert slots[at]['ticks'] == slots[4020]['ticks']
+        assert slots[4350]['buttons'] == 0x3c030114 and slots[4350]['slots'] == 0x030112
+        assert slots[4680]['buttons'] == 0x3c0301ff and slots[4680]['slots'] == 0x0301ff
     elif args.test == 'wheel':
         samples = {e['frame']:e for e in events('wheel')}
         assert [r['entrance'] for r in events('injected_scene_transition')] == [0xCD]
@@ -196,6 +208,11 @@ elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
     script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
+elif args.test == 'assist':
+    cfg = configuration(linker)
+    env['QA_ASSIST'] = re.search(r'0x([0-9a-f]+) +gFaAssist\b',linker)[1]
+    env['QA_WHEEL'] = '1'
+    script, shots = 'assist.txt', '2700,2910,3030,3270,3390,3425,3480,3760,4050,4290,4350,4580,4680,5150,5200,5280,5660'
 elif args.test == 'wheel':
     cfg = configuration(linker, window=(3220,3510), source_scene=0x43, entrance=0xCD)
     env['QA_WHEEL'] = '1'
@@ -221,6 +238,18 @@ else:
     script, shots = 'escape.txt', '4950,5040,5110,5160,5210,5260,5310,5410,5500,5650,5900,6100,6300'
 (folder/'scene.txt').write_text(cfg)
 lib = args.prefix/'lib/x86_64-linux-gnu'
+# Earlier profiles reset on an R tap and have only four tabs.
+if ' gFaAssist' in linker and args.test in ('quick','tune','box','water','magic','heat'):
+    lines = []
+    for line in (qa/script).read_text().splitlines():
+        start, stop, keys, x, y = line.split()
+        if keys == '1000':
+            stop = str(int(start)+23)
+        if args.test == 'quick' and start == '3980':
+            lines.append('3960 3966 0020 0 0')
+        lines.append(' '.join([start, stop, keys, x, y]))
+    script = folder/'hold.txt'
+    script.write_text('\n'.join(lines)+'\n')
 env.update(OOTFA_MEMORY_CONFIG=str(folder/'scene.txt'),OOTFA_MEMORY_TRACE=str(folder/'trace.jsonl'),
            OOTFA_INPUT_SCRIPT=str(qa/script),OOTFA_FRAME_SHOTS=shots,SDL_VIDEODRIVER='offscreen',
            XDG_DATA_HOME=str(folder/'data'),LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='2',
