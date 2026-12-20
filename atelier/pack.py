@@ -94,20 +94,26 @@ def donor_profiles(us10, read, address):
 EXTRA_SHA = '58bc587f3450f60cbd138d1e2003310fe04446d34e5f112e8b5e3998f1da73a5'
 
 
-def build(polish=False, extra=False, hub=False):
+HUB_SHA = 'b3c884b153c23578091c5d116224aed119ea8035083d24451322f4b64eb9efd9'
+
+
+def build(polish=False, extra=False, hub=False, journey=False):
+    hub = hub or journey
     extra = extra or hub
     polish = polish or extra
     work=Path('private/polish') if polish else WORK
     name='ootfa-us12-polish' if polish else NAME
     if extra:
         from title.pack import POLISH, install
-        variant='hub' if hub else 'extra'
+        variant='next' if journey else 'hub' if hub else 'extra'
         work=Path('private')/variant
         name='ootfa-us12-'+variant
     raw=(work/'private/ootfa-us12-plus.z64').read_bytes()
     clean=checked(Path('private/us12.z64').read_bytes(),REVISIONS['12'][1],'US12')
     us10=checked(Path('private/us10.z64').read_bytes(),REVISIONS['10'][1],'US10')
-    if hub:
+    if journey:
+        prior=checked(Path('private/hub/ootfa-us12-hub.z64').read_bytes(),HUB_SHA,'Hub')
+    elif hub:
         prior=checked(Path('private/extra/ootfa-us12-extra.z64').read_bytes(),EXTRA_SHA,'Extra')
     elif extra:
         prior=checked(Path('private/polish/ootfa-us12-polish.z64').read_bytes(),POLISH,'Polish')
@@ -125,7 +131,10 @@ def build(polish=False, extra=False, hub=False):
     def read(i): return unpack(raw,table[i])
     game=bytearray(raw)
     tile=table[16]
-    if tile.is_compressed or bytes.fromhex('3c0efa003c015a2c') not in read(33):
+    # Compiling the additional world-map markers changes the allocated MIPS register.
+    # Require the full RGB command, including the low byte, in the new overlay.
+    ink='3c0ffa003c015a2c24590008ae1902c0ac4f0000952e020834211100' if journey else '3c0efa003c015a2c'
+    if tile.is_compressed or bytes.fromhex(ink) not in read(33):
         raise ValueError('Map ink')
     game[tile.rom_start:tile.rom_start+tile.size]=labels(read(16),True)
     previous=read_dma_table(prior,DMA)
@@ -204,6 +213,7 @@ if __name__=='__main__':
     ap.add_argument('--polish',action='store_true')
     ap.add_argument('--extra',action='store_true')
     ap.add_argument('--hub',action='store_true')
+    ap.add_argument('--next',action='store_true',dest='journey')
     args=ap.parse_args()
-    outputs=build(args.polish, args.extra, args.hub)
+    outputs=build(args.polish, args.extra, args.hub, args.journey)
     if args.flips: patches(args.flips,*outputs)

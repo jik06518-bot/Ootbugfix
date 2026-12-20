@@ -1,9 +1,15 @@
 --- a/input.c
 +++ b/input.c
-@@ -165,6 +165,23 @@
+@@ -165,6 +165,29 @@
      Observation current;
      uint32_t address, message;
      if (!fixture_enabled) return;
++    if (frame % 30 == 0 && getenv("QA_NEXT")) {
++        uint32_t t=strtoul(getenv("QA_NEXT"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"journey\",\"frame\":%u,\"journal\":%u,\"values\":[",frame,debug_read8(strtoul(getenv("QA_JOURNAL"),NULL,16)));
++        for(int i=0;i<17;i++) fprintf(trace_file,"%s%u",i?",":"",debug_read8(t+i));
++        fprintf(trace_file,"]}\n");
++    }
 +    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
 +        uint32_t t=strtoul(getenv("QA_ATELIER"),NULL,16);
 +        uint32_t d=strtoul(getenv("QA_SLOTS"),NULL,16);
@@ -24,7 +30,7 @@
      if (!observed_play || !valid_play(observed_play)) {
          observed_play = 0;
          /* The live GameState is a local Graph_Thread pointer. Locate its
-@@ -230,4 +247,67 @@
+@@ -230,4 +253,67 @@
          fflush(trace_file);
      }
 +    if (frame % 5 == 0 && getenv("QA_BLADE") && observed_play && current.player >= 0x80000400 && current.player < 0x80400000) {
@@ -92,7 +98,7 @@
 +    }
      if (scene_fixture_enabled && !scene_fixture_done && frame >= fixture_first && frame <= fixture_last &&
          current.scene == fixture_scene && current.mode == 0 && current.transition == 0) {
-@@ -236,4 +316,7 @@
+@@ -236,4 +322,7 @@
           * scene initialization. This is NOT a controller-only journey.
           */
 +        if (fixture_entrance == 0x4ce) {
