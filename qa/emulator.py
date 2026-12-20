@@ -19,7 +19,7 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['journey','hub','extra','polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['classic','journey','hub','extra','polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -98,6 +98,16 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'classic':
+        flags = {r['frame']:r for r in events('flags')}
+        base = flags[2190]['options']
+        assert flags[2430]['options']==base ^ 1
+        assert flags[2670]['options']==base ^ 16
+        assert flags[3060]['options']==base
+        assert any(r['scene']==0x43 and r['frame']>=4800 for r in states)
+        assert flags[5160]['open']==1 and flags[5970]['open']==0
+        assert flags[5340]['look']==1 and flags[5880]['look']==0
+        assert word_swap(save_path.read_bytes())[0x20:]==word_swap(initial)[0x20:], 'Save records changed'
     elif args.test == 'journey':
         journey_run.verify(trace)
         assert save_path.read_bytes()==initial, 'Unexpected change to test SRAM'
@@ -248,6 +258,11 @@ if args.test in ('recover', 'save'):
     cfg = configuration(linker)
     script = 'save.txt'
     shots = '1300,1900,2090' if args.test == 'recover' else '2200,2500,2680,2870,3250'
+elif args.test == 'classic':
+    cfg = configuration(linker)
+    script = 'classic.txt'
+    shots = ('1840,2200,2430,2590,2830,2910,2990,3070,3440,4840,5180,5340,5410,5480,5550,5620,5690,'
+             '5750,5811,5880,5960,6160')
 elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]

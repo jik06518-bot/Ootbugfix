@@ -5,6 +5,7 @@ import sys
 
 from atelier.prepare import change
 from journey.prepare import FS, SCOPE
+from .art import tiles
 
 ROOT = Path(__file__).parent
 
@@ -36,7 +37,21 @@ def report(s):
     return s
 
 
+def pause(s):
+    start, old = s.split('static Gfx* Ootfa_DrawCheats(Gfx* gfx) {')
+    if not old.rstrip().endswith('return gfx;\n}'):
+        raise ValueError('Unexpected pause renderer')
+    # Reuse the same text fitting and RDP state as the installed file menu.
+    from journey.prepare import ROOT as journey
+    shared = (journey/'window.inc').read_text()
+    common = shared[shared.index('static Gfx* Nx_Ink'):shared.index('static Gfx* Nx_Halo')]
+    text = shared[shared.index('static Gfx* Nx_Text'):shared.index('static Gfx* Nx_Options')]
+    return start+common+text.replace('return Hub_Center(g,t,x,y,color);',
+        'return Ootfa_Label(g,t,x-t->ink/2,y,color);')+(ROOT/'pause.inc').read_text()
+
+
 FILES = {
+    SCOPE+'ootfa_cheatbox.inc': pause,
     FS+'ootfa_options.inc': settings,
     FS+'ootfa_hub_draw.inc': window,
     FS+'nx_report.inc': report,
@@ -54,6 +69,7 @@ def stage(tree, restore=False):
     if base.exists():
         raise ValueError('Classic already installed')
     edits = {rel: fn((tree/rel).read_text()) for rel,fn in FILES.items()}
+    tiles(tree, tree/SCOPE)
     for rel, data in edits.items():
         (base/rel).parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(tree/rel, base/rel)
