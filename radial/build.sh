@@ -88,6 +88,7 @@ if [[ "$stage" == atelier || "$stage" == polish || "$stage" == extra ]]; then
     if [[ "$stage" == polish ]]; then args+=(--polish); fi
     if [[ "$stage" == extra ]]; then args+=("--$profile"); fi
     "$py" -m atelier.pack --flips "$flips" "${args[@]}"
+    if [[ "$profile" == classic ]]; then "$py" -m classic.verify; fi
 else
     cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/wheel.map"
     "$py" -m radial.pack "$ref" "$flips" --profile "$profile"
