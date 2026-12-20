@@ -62,7 +62,12 @@ def prepare(data):
             struct.pack_into('>I',slot,4,1)
             struct.pack_into('>H',slot,0x66,0x34)
             slot[0x68]=0x3B
-        if args.test in ('polish','atelier','assist','wheel'):
+        if args.test=='journey':
+            # Exercise the native award textures using this disposable slot only.
+            struct.pack_into('>HH',slot,0x2e,0xb0,0xb0)
+            struct.pack_into('>I',slot,0xa4,0x1C33E3)
+            struct.pack_into('>H',slot,0xd0,37)
+        if args.test in ('journey','polish','atelier','assist','wheel'):
             # Bow / nuts / bombs. The first two bottles have identical contents.
             slot[0x69:0x6F] = bytes([3,1,2,3,1,2])
             slot[0x74:0x8C] = bytes([0xff,1,2,3,4,5,0xff,8,9,11,12,13,
@@ -256,6 +261,7 @@ elif args.test in ('journey','hub','extra'):
         env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+symbol+r'\b',linker)[1]
     if args.test=='journey':
         import journey_run
+        env['QA_WHEEL']='1'
         for key,symbol in [('NEXT','gNx'),('JOURNAL','gNxJournal')]:
             env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+symbol+r'\b',linker)[1]
         script,shots=journey_run.script(folder)

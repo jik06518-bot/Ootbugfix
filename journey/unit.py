@@ -98,6 +98,12 @@ int main(void) {
     press(BTN_Z); press(BTN_Z); press(BTN_Z); press(BTN_DDOWN);
     press(BTN_CLEFT); press(BTN_R); press(BTN_CRIGHT);
     assert(sHubPage==12 && sHubRows[12]==1);
+    press(BTN_START); assert(sNxShelf && gAtOpen);
+    press(BTN_DLEFT); assert(sNxFocus==8);
+    press(BTN_A); assert(sNxFocus==0);
+    press(BTN_L); assert(sNxSlot==2);
+    press(BTN_R); assert(!sNxSlot);
+    press(BTN_B); assert(gAtOpen && !sNxShelf && sHubPage==12);
     press(BTN_B); assert(!gAtOpen);
     return 0;
 }

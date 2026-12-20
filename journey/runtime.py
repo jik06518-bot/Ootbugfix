@@ -140,11 +140,16 @@ def choose(s):
     s=change(s,'#include "ootfa_hub_options.inc"','#include "nx_labels.inc"\n#include "ootfa_hub_options.inc"')
     anchor='#include "ootfa_hub_draw.inc"'
     s=change(s,anchor,anchor+'\n#include "nx_report.inc"')
-    s=change(s,'        POLY_OPA_DISP = Atelier_Draw(POLY_OPA_DISP);\n    }',
-        '''        POLY_OPA_DISP = Atelier_Draw(POLY_OPA_DISP);
-    } else {
-        POLY_OPA_DISP = Nx_Report(this,POLY_OPA_DISP);
-    }''')
+    s=change(s,'Gfx* Atelier_Draw(Gfx* g);','static s32 Nx_Peek(FileSelectState* fs);')
+    s=change(s,'\n        FileSelect_DrawWindowContents(&this->state);',
+             '\n        if (!gAtOpen && !Nx_Peek(this)) FileSelect_DrawWindowContents(&this->state);')
+    s=change(s,'    // do not draw controls text in the options menu\n    if ((',
+             '    if (!gAtOpen && !Nx_Peek(this) && ((')
+    s=change(s,'(this->configMode >= CM_UNUSED_DELAY)) {\n        const void* hint',
+             '(this->configMode >= CM_UNUSED_DELAY))) {\n        const void* hint')
+    s=change(s,'''    if (gAtOpen) {
+        POLY_OPA_DISP = Atelier_Draw(POLY_OPA_DISP);
+    }''','''    POLY_OPA_DISP = Nx_Report(this,POLY_OPA_DISP);''')
     return change(s,'    gOotfaBoxOpen = false;', '    gOotfaBoxOpen = false;\n    gNxSecrets=0;\n    Nx_LogReset();')
 
 def play(s):

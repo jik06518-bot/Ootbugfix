@@ -31,42 +31,16 @@ def options(s):
             if (t->live==&gNx[NX_ROTATE]) Nx_ClearLayout();
             for (i=0;i<t->count && Hub_Value(t)!=Nx_Default(t);i++) Hub_Change(t,0);
         } else if (press & (BTN_DDOWN | BTN_DUP)) {''')
-    return s
+    return change(s,'    if (press & (BTN_B | BTN_START)) {','''    if (sNxShelf) {
+        Nx_ChooseBadge(press);
+        return;
+    }
+    if (press & BTN_START) {
+        sNxShelf=1;
+        SFX_PLAY_CENTERED(NA_SE_SY_FSEL_CURSOR);
+        return;
+    }
+    if (press & BTN_B) {''')
 
 def draw(s):
-    s=s.replace('132/count','120/count').replace('51+step*i','49+step*i').replace('50+step*i','48+step*i')
-    s=s.replace('36, 77','36, 72').replace('37, 78','37, 73')
-    s=s.replace('i<3; i++','i<4; i++').replace('176-21*i, 188, 12, 3','181-18*i, 191, 11, 2')
-    s=s.replace('sFaHubTab','sFaNxTab')
-    s=change(s,'        if (i == row) g =', '''        if (page<HUB_GUIDE && sNxStars[sHubStart[page]+i]) {
-            g = Ootfa_Box(g, 50, y+step/2-2, 7, 3, 0xFFCA65);
-            g = Ootfa_Box(g, 52, y+step/2-4, 3, 7, 0xFFCA65);
-        }
-        if (i == row) g =''')
-    s=change(s,'    g = Hub_Center(g, &sFaHubHelp', '''    if (page<HUB_GUIDE) {
-        s32 k=sHubStart[page]+row;
-        const HubSetting* item=&sHubItems[k];
-        if (sNxDefault && (page==7 || page==11)) {
-            const FaLabel* sample=&sFaHelpKey[3];
-            s32 width;
-            sNxPreview=(sNxPreview+1)%160;
-            width=sNxPreview*(FA_ENABLED(FA_FAST_TEXT)?5:2);
-            if (width>sample->ink) width=sample->ink;
-            gDPSetScissor(g++,G_SC_NON_INTERLACE,196-(width?width:1),169,196,190);
-            g=Ootfa_Label(g,sample,196-sample->ink,179,FA_VIEW(FA_INK)?0xFFF9E6:0xB9DCE5);
-            gDPSetScissor(g++,G_SC_NON_INTERLACE,0,0,320,240);
-            if (gFaRead && width==sample->ink) g=Hub_Center(g,&sFaHelpKey[4],72,179,0xF9CF78);
-        } else if (sNxDefault) {
-            s32 val=Nx_Default(item);
-            const FaLabel* t=item->values ? &item->values[val] :
-                &sFaValues[(item->key==2 ? 6 : item->key==3 ? 8 : 11)+val];
-            g=Hub_Center(g,&sFaHelpKey[0],213,179,0xFFDA8B);
-            g=Hub_Center(g,t,110,179,0x84FFD4);
-        } else g=Hub_Center(g,&sFaTip[k],160,179,0xC0EBF7);
-    } else {
-        s32 key=page==HUB_GUIDE?5:6;
-        if (sNxDefault) key=page==HUB_GUIDE?7:8;
-        g=Hub_Center(g,&sFaHelpKey[key],160,179,0xC0EBF7);
-    }
-    g = Hub_Center(g, &sFaHubHelp''')
-    return s
+    return s[:s.index('Gfx* Atelier_Draw(')]+(ROOT/'window.inc').read_text()

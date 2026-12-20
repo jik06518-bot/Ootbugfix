@@ -10,7 +10,9 @@ def script(folder):
     press(1710,up)
     press(1790,a)
     press(1900,'0800',36)  # C up: factory value
-    for at in (1980,2040,2100): press(at,z)
+    press(1950,r)
+    press(1980,a)
+    for at in (2010,2050,2100): press(at,z)
     press(2160,a)
     press(2210,'0200')  # C left: bookmark report
     press(2270,down)
@@ -32,20 +34,36 @@ def script(folder):
         press(3060+i*90,a)
     press(3460,'0400')  # reset equipment
     press(3540,'0100')  # jump to favorite
-    press(3630,b)
-    press(3740,down)
-    press(3800,'0800',54)
-    press(3910,a)
-    press(4210,a)
-    press(4510,a)
-    press(5150,start)
-    press(5350,l)
-    press(5460,'0800')
-    press(5590,b)
-    press(5720,b)
+    press(3610,r)
+    for at in (3650,3700,3750): press(at,up)
+    press(3800,a)
+    press(3890,start)
+    press(3990,'0001')
+    press(4090,r)
+    press(4190,l)
+    press(4290,b)
+    press(4530,b)
+    press(4640,down)
+    press(4700,'0800',54)
+    press(4810,a)
+    press(5110,a)
+    press(5410,a)
+    press(6050,start)
+    press(6250,l)
+    press(6360,'0800')
+    press(6490,b)
+    press(6620,b)
+    press(6710,start)
+    press(6990,'3000')
+    keys.append('7070 7078 0000 0 70')
+    press(7140,up)
+    keys.append('7220 7228 0000 70 0')
+    press(7320,up)
+    press(7450,b)
     path=folder/'journey.txt'
     path.write_text('\n'.join(keys)+'\n')
-    return path,'1840,1925,2240,2550,2850,2930,3440,3500,3590,3830,4130,5140,5420,5520,5640,5850'
+    return path,('1750,1840,1925,2240,2550,2850,2930,3440,3500,3590,3860,3950,4050,4150,4250,'
+                 '4370,4730,5030,6040,6320,6420,6540,6750,7110,7280,7390,7580')
 
 
 def verify(trace):
@@ -54,7 +72,10 @@ def verify(trace):
     opts=events('journey')
     assert opts[1860]['values']==[0]*19
     assert opts[3450]['values'][4]==1 and opts[3510]['values'][4]==0
-    assert opts[5100]['values']==[1,1,1,1,0,1,1,1,0,1,1,1,1,0,0,0,0,0,0],opts[5100]
-    assert events('horse')[5040]['scene']==0x43
-    assert [opts[x]['journal'] for x in (5400,5520,5640)]==[0,1,0]
-    assert events('flags')[3660]['open']==0
+    assert opts[6000]['values']==[1,1,1,1,0,1,1,1,0,1,1,1,1,0,0,0,1,0,0],opts[6000]
+    assert events('horse')[6000]['scene']==0x43
+    assert [opts[x]['journal'] for x in (6300,6420,6540)]==[0,1,0]
+    assert events('flags')[4560]['open']==0
+    w=events('wheel')
+    assert w[7110]['ticks']==w[7380]['ticks']<w[7560]['ticks']
+    assert w[7110]['slots']==w[7560]['slots']
