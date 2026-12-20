@@ -15,6 +15,7 @@ from extras.link import transform as detail
 from remaster.objects import banks, transform
 from remaster.map_ink import labels
 
+NEXT_SHA = 'd1b3e1a1883415b40a9027521e0368d9ce53da2c62d7e23bde42656f64147304'
 WORK = Path('private/atelier')
 PREVIOUS = 'c4f68bc9e090a8f2c76bb18e62505e5fc12ebb6c21902123d3f9ce1b94e7ac92'
 NAME = 'ootfa-us12-atelier'
@@ -97,7 +98,8 @@ EXTRA_SHA = '58bc587f3450f60cbd138d1e2003310fe04446d34e5f112e8b5e3998f1da73a5'
 HUB_SHA = 'b3c884b153c23578091c5d116224aed119ea8035083d24451322f4b64eb9efd9'
 
 
-def build(polish=False, extra=False, hub=False, journey=False):
+def build(polish=False, extra=False, hub=False, journey=False, classic=False):
+    journey = journey or classic
     hub = hub or journey
     extra = extra or hub
     polish = polish or extra
@@ -105,13 +107,15 @@ def build(polish=False, extra=False, hub=False, journey=False):
     name='ootfa-us12-polish' if polish else NAME
     if extra:
         from title.pack import POLISH, install
-        variant='next' if journey else 'hub' if hub else 'extra'
+        variant='classic' if classic else 'next' if journey else 'hub' if hub else 'extra'
         work=Path('private')/variant
         name='ootfa-us12-'+variant
     raw=(work/'private/ootfa-us12-plus.z64').read_bytes()
     clean=checked(Path('private/us12.z64').read_bytes(),REVISIONS['12'][1],'US12')
     us10=checked(Path('private/us10.z64').read_bytes(),REVISIONS['10'][1],'US10')
-    if journey:
+    if classic:
+        prior=checked(Path('private/next/ootfa-us12-next.z64').read_bytes(),NEXT_SHA,'Next')
+    elif journey:
         prior=checked(Path('private/hub/ootfa-us12-hub.z64').read_bytes(),HUB_SHA,'Hub')
     elif hub:
         prior=checked(Path('private/extra/ootfa-us12-extra.z64').read_bytes(),EXTRA_SHA,'Extra')
@@ -214,6 +218,7 @@ if __name__=='__main__':
     ap.add_argument('--extra',action='store_true')
     ap.add_argument('--hub',action='store_true')
     ap.add_argument('--next',action='store_true',dest='journey')
+    ap.add_argument('--classic',action='store_true')
     args=ap.parse_args()
-    outputs=build(args.polish, args.extra, args.hub, args.journey)
+    outputs=build(args.polish, args.extra, args.hub, args.journey, args.classic)
     if args.flips: patches(args.flips,*outputs)

@@ -10,11 +10,13 @@ py="$source_tree/.venv/bin/python"
 export PYTHONPATH="$repo:$ref/src"
 profile=${4:-wheel}
 case "$profile" in
-    wheel|refine|atelier|polish|extra|hub|next) ;;
-    *) echo 'Expected wheel, refine, atelier, polish, extra, hub or next' >&2; exit 2 ;;
+    wheel|refine|atelier|polish|extra|hub|next|classic) ;;
+    *) echo 'Expected wheel, refine, atelier, polish, extra, hub, next or classic' >&2; exit 2 ;;
 esac
 stage="$profile"
-if [[ "$profile" == hub || "$profile" == next ]]; then stage=extra; fi
+if [[ "$profile" == hub || "$profile" == next || "$profile" == classic ]]; then stage=extra; fi
+journey=false
+if [[ "$profile" == next || "$profile" == classic ]]; then journey=true; fi
 work="$repo/private/$profile"
 mkdir -p "$work/private"
 for version in us10 us12; do
@@ -49,18 +51,23 @@ fi
 if [[ "$stage" == extra ]]; then
     "$py" -m title.extra install "$tree" "$ref"
 fi
-if [[ "$profile" == hub || "$profile" == next ]]; then
+if [[ "$profile" == hub || "$journey" == true ]]; then
     "$py" -m hub.prepare install "$tree" "$ref"
     "$py" -m hub.unit "$tree"
 fi
-if [[ "$profile" == next ]]; then
+if [[ "$journey" == true ]]; then
     "$py" -m journey.prepare install "$tree" "$ref"
+    "$py" -m journey.unit "$tree"
+fi
+if [[ "$profile" == classic ]]; then
+    "$py" -m classic.prepare install "$tree"
     "$py" -m journey.unit "$tree"
 fi
 make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0
 if [[ "$stage" == extra ]]; then
-    if [[ "$profile" == next ]]; then "$py" -m journey.prepare restore "$tree" "$ref"; fi
-    if [[ "$profile" == hub || "$profile" == next ]]; then "$py" -m hub.prepare restore "$tree" "$ref"; fi
+    if [[ "$profile" == classic ]]; then "$py" -m classic.prepare restore "$tree"; fi
+    if [[ "$journey" == true ]]; then "$py" -m journey.prepare restore "$tree" "$ref"; fi
+    if [[ "$profile" == hub || "$journey" == true ]]; then "$py" -m hub.prepare restore "$tree" "$ref"; fi
     "$py" -m title.extra restore "$tree" "$ref"
 fi
 if [[ "$stage" == polish || "$stage" == extra ]]; then
