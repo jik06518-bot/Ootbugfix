@@ -91,18 +91,25 @@ def donor_profiles(us10, read, address):
         yield blocks,edits
 
 
-def build(polish=False, extra=False):
+EXTRA_SHA = '58bc587f3450f60cbd138d1e2003310fe04446d34e5f112e8b5e3998f1da73a5'
+
+
+def build(polish=False, extra=False, hub=False):
+    extra = extra or hub
     polish = polish or extra
     work=Path('private/polish') if polish else WORK
     name='ootfa-us12-polish' if polish else NAME
     if extra:
         from title.pack import POLISH, install
-        work=Path('private/extra')
-        name='ootfa-us12-extra'
+        variant='hub' if hub else 'extra'
+        work=Path('private')/variant
+        name='ootfa-us12-'+variant
     raw=(work/'private/ootfa-us12-plus.z64').read_bytes()
     clean=checked(Path('private/us12.z64').read_bytes(),REVISIONS['12'][1],'US12')
     us10=checked(Path('private/us10.z64').read_bytes(),REVISIONS['10'][1],'US10')
-    if extra:
+    if hub:
+        prior=checked(Path('private/extra/ootfa-us12-extra.z64').read_bytes(),EXTRA_SHA,'Extra')
+    elif extra:
         prior=checked(Path('private/polish/ootfa-us12-polish.z64').read_bytes(),POLISH,'Polish')
     elif polish:
         prior=checked((WORK/(NAME+'.z64')).read_bytes(),
@@ -123,6 +130,8 @@ def build(polish=False, extra=False):
     game[tile.rom_start:tile.rom_start+tile.size]=labels(read(16),True)
     previous=read_dma_table(prior,DMA)
     for i in (11,12,14,15,16,17,20,22,805,939,940,*range(880,937)):
+        if hub and i==805:  # checked after the title is installed below
+            continue
         if unpack(game,table[i])!=unpack(prior,previous[i]): raise ValueError(f'Localized segment {i}')
     all_objects={i:transform(i,read(i),tree,True)[0] for i in banks(True)}
     remaster={i:all_objects.pop(i) for i in (502,503)}
@@ -164,6 +173,8 @@ def build(polish=False, extra=False):
         raise ValueError('CRC or native DMA layout')
     if extra:
         result=install(result,clean)
+        if hub and unpack(result,read_dma_table(result,DMA)[805])!=unpack(prior,previous[805]):
+            raise ValueError('Title logo differs from Extra')
     elif polish:
         from polish.check import check_banks
         check_banks(result)
@@ -192,6 +203,7 @@ if __name__=='__main__':
     ap.add_argument('--flips',type=Path)
     ap.add_argument('--polish',action='store_true')
     ap.add_argument('--extra',action='store_true')
+    ap.add_argument('--hub',action='store_true')
     args=ap.parse_args()
-    outputs=build(args.polish, args.extra)
+    outputs=build(args.polish, args.extra, args.hub)
     if args.flips: patches(args.flips,*outputs)

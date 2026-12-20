@@ -10,9 +10,11 @@ py="$source_tree/.venv/bin/python"
 export PYTHONPATH="$repo:$ref/src"
 profile=${4:-wheel}
 case "$profile" in
-    wheel|refine|atelier|polish|extra) ;;
-    *) echo 'Expected wheel, refine, atelier, polish or extra' >&2; exit 2 ;;
+    wheel|refine|atelier|polish|extra|hub) ;;
+    *) echo 'Expected wheel, refine, atelier, polish, extra or hub' >&2; exit 2 ;;
 esac
+stage="$profile"
+if [[ "$profile" == hub ]]; then stage=extra; fi
 work="$repo/private/$profile"
 mkdir -p "$work/private"
 for version in us10 us12; do
@@ -37,24 +39,29 @@ else
     "$py" -c 'from radial.art import generate; from pathlib import Path; import sys
 generate(Path(sys.argv[1]),Path(sys.argv[2]))' "$tree/src/code/ootfa_wheel_art.inc" "$ref"
 fi
-if [[ "$profile" == atelier || "$profile" == polish || "$profile" == extra ]]; then
+if [[ "$stage" == atelier || "$stage" == polish || "$stage" == extra ]]; then
     "$py" -m atelier.prepare install "$tree" "$ref"
 fi
-if [[ "$profile" == polish || "$profile" == extra ]]; then
+if [[ "$stage" == polish || "$stage" == extra ]]; then
     "$py" -m polish.unit "$tree"
     "$py" -m polish.prepare install "$tree" "$ref"
 fi
-if [[ "$profile" == extra ]]; then
+if [[ "$stage" == extra ]]; then
     "$py" -m title.extra install "$tree" "$ref"
 fi
+if [[ "$profile" == hub ]]; then
+    "$py" -m hub.prepare install "$tree" "$ref"
+    "$py" -m hub.unit "$tree"
+fi
 make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0
-if [[ "$profile" == extra ]]; then
+if [[ "$stage" == extra ]]; then
+    if [[ "$profile" == hub ]]; then "$py" -m hub.prepare restore "$tree" "$ref"; fi
     "$py" -m title.extra restore "$tree" "$ref"
 fi
-if [[ "$profile" == polish || "$profile" == extra ]]; then
+if [[ "$stage" == polish || "$stage" == extra ]]; then
     "$py" -m polish.prepare restore "$tree" "$ref"
 fi
-if [[ "$profile" == atelier || "$profile" == polish || "$profile" == extra ]]; then
+if [[ "$stage" == atelier || "$stage" == polish || "$stage" == extra ]]; then
     "$py" -m atelier.prepare restore "$tree" "$ref"
 fi
 if [[ "$profile" != wheel ]]; then
@@ -63,11 +70,11 @@ fi
 # The base packager validates the Plus source stack independently.
 git -C "$tree" apply --no-index -R "$repo/radial/hooks.patch" "$repo/extras/field.patch"
 (cd "$work" && "$py" "$repo/package12.py" "$tree" "$ref" --plus)
-if [[ "$profile" == atelier || "$profile" == polish || "$profile" == extra ]]; then
+if [[ "$stage" == atelier || "$stage" == polish || "$stage" == extra ]]; then
     cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/game.map"
     args=()
-    if [[ "$profile" == polish ]]; then args+=(--polish); fi
-    if [[ "$profile" == extra ]]; then args+=(--extra); fi
+    if [[ "$stage" == polish ]]; then args+=(--polish); fi
+    if [[ "$stage" == extra ]]; then args+=("--$profile"); fi
     "$py" -m atelier.pack --flips "$flips" "${args[@]}"
 else
     cp "$tree/build/ntsc-1.2/oot-ntsc-1.2.map" "$work/wheel.map"
