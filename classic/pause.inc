@@ -8,6 +8,14 @@ static Gfx* Classic_Frame(Gfx* g) {
     s32 i;
     s32 mobile=gFaAssist[FA_MOBILE];
     g=Nx_Begin(g);
+    // File select normally sits over a dark sky. Dim bright rooms too, including
+    // the floor behind the control legend. Never change the world or HUD alpha.
+    gDPSetRenderMode(g++,G_RM_XLU_SURF,G_RM_XLU_SURF2);
+    gDPSetCombineMode(g++,G_CC_PRIMITIVE,G_CC_PRIMITIVE);
+    gDPSetPrimColor(g++,0,0,3,7,16,mobile?228:196);
+    gDPFillRectangle(g++,0,0,320,240);
+    gDPPipeSync(g++);
+    gDPSetRenderMode(g++,G_RM_CLD_SURF,G_RM_CLD_SURF2);
     gDPSetTextureFilter(g++,G_TF_BILERP);
     gDPSetCombineMode(g++,G_CC_MODULATEIA_PRIM,G_CC_MODULATEIA_PRIM);
     gDPSetPrimColor(g++,0,0,mobile?62:100,mobile?101:150,mobile?176:255,255);
@@ -25,6 +33,7 @@ static Gfx* Classic_Rows(Gfx* g,s32 rows) {
     s32 phase=(sClassicPulse++ & 31);
     s32 y=64+sFaChoice*16;
     if (phase>16) phase=32-phase;
+    if (gFaAssist[FA_QUIET]) phase=9;
     gDPPipeSync(g++);
     gDPSetTextureFilter(g++,G_TF_BILERP);
     gDPSetPrimColor(g++,0,0,155,255,255,106+phase*6);
@@ -60,7 +69,7 @@ static Gfx* Ootfa_DrawCheats(Gfx* g) {
     label=tab==5 ? sFaLiveTitle : &sFaCheatTitle[tab?tab+1:0];
     g=Nx_Text(g,label,218,38,111,0xF5FAFF);
     for (i=0;i<FA_PAGES;i++) {
-        g=Nx_Text(g,&sFaNxIcon[i],143-17*i,38,13,i==tab?selected:0x6993CA);
+        g=Nx_Text(g,&sFaNxIcon[i],143-17*i,38,13,i==tab?selected:0x89B3E6);
     }
     for (i=0;i<rows;i++) {
         s32 value;
