@@ -12,8 +12,8 @@ import tempfile
 QA = Path(__file__).resolve().parent
 CASES = ('recover', 'save', 'quick', 'tune', 'box', 'water', 'magic', 'heat',
          'normal', 'view', 'west', 'east', 'south')
-CLASSIC = ('classic','journey','hub','child','east','west','south')
-GENERATED = {'journey':'journey_run.py','hub':'hub_run.py','child':'polish_run.py'}
+CLASSIC = ('classic','journey','hub','child','east','west','south','gate')
+GENERATED = {'gate':'gate_run.py','journey':'journey_run.py','hub':'hub_run.py','child':'polish_run.py'}
 SMALL = {'recover', 'quick', 'tune', 'box', 'water', 'magic', 'normal', 'west'}
 
 

@@ -12,11 +12,12 @@ import subprocess
 import sys
 import tempfile
 
+import gate_run
 import polish_run
 from save_slots import damage_copies, verify_slots
 
 qa = Path(__file__).resolve().parent
-sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
+sides = {'gate': (None, 0x292), 'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('test', choices=['classic','journey','hub','extra','polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
@@ -225,7 +226,10 @@ def verify(trace):
     else:
         side, entry = sides[args.test]
         assert [r['entrance'] for r in events('injected_scene_transition')] == [0x4CE]
-        assert [r['side'] for r in events('approach')] == [side]
+        if side is None:
+            gate_run.verify_ride(trace)
+        else:
+            assert [r['side'] for r in events('approach')] == [side]
         assert any(r['scene']==99 and not r['owned'] and not r['age'] and r['state']==0x8046 for r in states)
         assert any(r['scene']==81 and r['owned'] and r['frame']>=6200 for r in states)
         final = events('observation')[-1]
@@ -319,9 +323,12 @@ elif args.test == 'box':
     cfg = configuration(linker)
     script, shots = 'cheat-box.txt', '2620,3670,3980,4360,4490,4770,4990,5230'
 else:
-    env['RIDE'] = str(sides[args.test][0])
     cfg = configuration(linker, window=(2650,3250), source_scene=0x43, entrance=0x4CE)
-    script, shots = 'escape.txt', '4950,5040,5110,5160,5210,5260,5310,5410,5500,5650,5900,6100,6300'
+    if args.test == 'gate':
+        script, shots = gate_run.script(folder)
+    else:
+        env['RIDE'] = str(sides[args.test][0])
+        script, shots = 'escape.txt', '4950,5040,5110,5160,5210,5260,5310,5410,5500,5650,5900,6100,6300'
 (folder/'scene.txt').write_text(cfg)
 lib = args.prefix/'lib/x86_64-linux-gnu'
 # Earlier profiles reset on an R tap and have only four tabs.

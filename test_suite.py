@@ -18,6 +18,8 @@ class ResumeTests(unittest.TestCase):
             name,script,flags=suite.invocation(case,True)
             self.assertTrue(script.is_file())
             self.assertIn('--small',flags)
+            if case=='gate':
+                self.assertEqual((name, script.name, flags), ('gate', 'gate_run.py', ['--small']))
             if case=='child':
                 self.assertEqual((name, script.name),('polish','polish_run.py'))
                 self.assertEqual(flags[1:],['--model','3','--child'])
