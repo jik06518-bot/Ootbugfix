@@ -9,13 +9,10 @@ def camera(s):
         sp98 *= gNx[NX_HORSE]==1 ? 0.75f : 1.20f;
     }''')
 
-def wheel(s):
-    s=change(s,'    if (!sWheelPage) return tools', '''    i=(i+gNx[NX_ROTATE]) & 7;
-    if (!sWheelPage) return tools''')
-    s=change(s,'        s32 size = sWheelPick == i ? 32 : 26;', '''        s32 size = (sWheelPick == i ? 32 : 26) + (gNx[NX_SCALE]==1 ? -4 : gNx[NX_SCALE]==2 ? 2 : 0);''')
-    return s
+from .visual import wheel, water, player as model_draw
 
 def player(s):
+    s=model_draw(s)
     s=change(s,'    if (!FA_ENABLED(FA_SHORTCUTS) || input->cur.button != pressed ||', '''    if ((!FA_ENABLED(FA_SHORTCUTS) && (!gNx[NX_GEAR] || pressed==BTN_DDOWN)) ||
         input->cur.button != pressed ||''')
     s=change(s,'    if (!LINK_IS_ADULT || (pressed == BTN_DRIGHT && (this->stateFlags1 & PLAYER_STATE1_27))) return;', '''    if (gNx[NX_GEAR] && !LINK_IS_ADULT && grounded && pressed==BTN_DLEFT &&
@@ -129,6 +126,7 @@ def actor(s):
         gOotfaSecretTick = play->gameplayFrames + 1;''')
 
 def world(s):
+    s=water(s)
     anchor='            if (pauseCtx->worldMapPoints[i] == WORLD_MAP_POINT_STATE_SHOW) {'
     return '#include "nx_progress.h"\n'+change(s,anchor,'''            if (gNx[NX_DEST] && i==Nx_Goal(gSaveContext.save.info.inventory.questItems,!LINK_IS_ADULT)) {
                 gDPSetPrimColor(POLY_OPA_DISP++,0,0,255,224,69,pauseCtx->alpha);

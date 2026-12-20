@@ -52,9 +52,9 @@ def verify(trace):
     def events(kind):
         return {r['frame']:r for r in trace if r['kind']==kind}
     opts=events('journey')
-    assert opts[1860]['values']==[0]*17
+    assert opts[1860]['values']==[0]*19
     assert opts[3450]['values'][4]==1 and opts[3510]['values'][4]==0
-    assert opts[5100]['values']==[1,1,1,1,0,1,1,1,0,1,1,1,1,0,0,0,0],opts[5100]
+    assert opts[5100]['values']==[1,1,1,1,0,1,1,1,0,1,1,1,1,0,0,0,0,0,0],opts[5100]
     assert events('horse')[5040]['scene']==0x43
     assert [opts[x]['journal'] for x in (5400,5520,5640)]==[0,1,0]
     assert events('flags')[3660]['open']==0

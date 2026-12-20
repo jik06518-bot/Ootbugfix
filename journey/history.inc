@@ -85,10 +85,18 @@ Gfx* Nx_LogDraw(Gfx* gfx) {
     gDPSetPrimColor(gfx++,0,0,245,243,216,255);
     for (i=0;i<page->count;i++) {
         NxGlyph* e=&page->glyphs[i];
-        s32 x=37+e->x, y=71+e->y;
+        s32 x=37+e->x, y=71+e->y, size=16, scale=1024;
+        if (gNx[NX_SPACING]==1) {
+            x=277-((240-e->x)*7+4)/8;
+            y=76+(e->y*7+4)/8;
+            size=14; scale=1170;
+        } else if (gNx[NX_SPACING]==2) {
+            s32 row=(s32)e->y+sOotfaV7GlyphRowShift[e->g];
+            y+=row/5-8;
+        }
         gDPLoadTextureBlock_4b(gfx++,(u8*)sOotfaV6Atlas+e->g*FONT_CHAR_TEX_SIZE,G_IM_FMT_I,16,16,0,
              G_TX_CLAMP,G_TX_CLAMP,0,0,0,0);
-        gSPTextureRectangle(gfx++,x*4,y*4,(x+16)*4,(y+16)*4,G_TX_RENDERTILE,0,0,1024,1024);
+        gSPTextureRectangle(gfx++,x*4,y*4,(x+size)*4,(y+size)*4,G_TX_RENDERTILE,0,0,scale,scale);
     }
     return gfx;
 }

@@ -10,7 +10,7 @@ def options(s):
         ('SHOP',0,2),('IDLE',0,2),('HORSE',0,3),('DIM',3,3),('GEAR',0,2),
         ('SEEN',0,2),('GOLD',0,2),('LOG',0,2),('SCALE',6,3),
         ('REPORT',0,2),('HINT',0,2),('DEST',0,2),('SECRET',0,2),
-        ('FOG',9,3),('LIGHT',0,2),('ATTACK',0,2),('ROTATE',12,8)]):
+        ('FOG',9,3),('LIGHT',0,2),('ATTACK',0,2),('ROTATE',12,9),('WATER',0,2),('SPACING',21,3)]):
         values='sFaAtValue' if n==2 else 'sFaMode'
         rows.append(f'    HUB_BYTE(sFaNext[{i}], {values}[{base}], gNx[NX_{name}], {n}),')
     s=change(s,'};\nstatic const u8 sHubStart', '\n'.join(rows)+'\n};\nstatic const u8 sHubStart')
@@ -28,6 +28,7 @@ def options(s):
         } else if (press & BTN_CDOWN) {
             const HubSetting* t = &sHubItems[k];
             s32 i;
+            if (t->live==&gNx[NX_ROTATE]) Nx_ClearLayout();
             for (i=0;i<t->count && Hub_Value(t)!=Nx_Default(t);i++) Hub_Change(t,0);
         } else if (press & (BTN_DDOWN | BTN_DUP)) {''')
     return s
@@ -63,7 +64,9 @@ def draw(s):
             g=Hub_Center(g,t,110,179,0x84FFD4);
         } else g=Hub_Center(g,&sFaTip[k],160,179,0xC0EBF7);
     } else {
-        g=Hub_Center(g,&sFaHelpKey[page==HUB_GUIDE?5:6],160,179,0xC0EBF7);
+        s32 key=page==HUB_GUIDE?5:6;
+        if (sNxDefault) key=page==HUB_GUIDE?7:8;
+        g=Hub_Center(g,&sFaHelpKey[key],160,179,0xC0EBF7);
     }
     g = Hub_Center(g, &sFaHubHelp''')
     return s

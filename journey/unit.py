@@ -9,7 +9,7 @@ from .labels import HELP, ROWS as MORE, VALUES as MODES
 from .prepare import FS, ROOT
 
 def test(tree):
-    assert len(HELP)==66
+    assert len(HELP)==68
     native=(tree/FS/'ootfa_options.inc').read_text()
     native=native[native.index('static const u16 sFaFlags'):native.index('void Ootfa_OptionsInput')]
     definitions=(tree/'include/ootfa_settings.h').read_text().replace('#include "ultra64.h"','')
@@ -40,7 +40,7 @@ u8 gNx[NX_COUNT],gAt[AT_COUNT],gAtOpen,gFaAssist[FA_ASSIST_COUNT],gOotfaTune[FA_
 u8 gFaBlade,gFaPageSpeed,gFaRead,gOotfaView=FA_VIEW_DEFAULT;
 u16 gOotfaOptions=FA_DEFAULT,gOotfaCheats;
 ''' + ''.join('static const FaLabel sFa%s[%d];\n'%entry for entry in arrays)
-    source += native+items+(ROOT/'progress.h').read_text()+r'''
+    source += native+(ROOT/'layout.inc').read_text()+items+(ROOT/'progress.h').read_text()+r'''
 static void press(u16 key) {
     Input in={{key},{key}};
     Atelier_Input(&in,0,0);
@@ -51,7 +51,24 @@ int main(void) {
     assert(Nx_Goal(0,1)==10);
     assert(Nx_Goal(0x7FFFFF,0)==5);
     assert(Nx_Goal(0x1C1020,0)==9);
-    assert(HUB_PAGES==16 && NX_COUNT==17);
+    assert(HUB_PAGES==16 && NX_COUNT==19);
+    for (p=0;p<3;p++) {
+        for(r=1;r<=8;r++) {
+            gNx[NX_ROTATE]=r;
+            for(i=0;i<8;i++) {
+                int j,mask=0;
+                int a=Nx_Slot(p,i),b=Nx_Slot(p,(i+3)%8);
+                Nx_Layout(p,i);
+                Nx_Layout(p,(i+3)%8);
+                assert(Nx_Slot(p,i)==b && Nx_Slot(p,(i+3)%8)==a);
+                for(j=0;j<8;j++) mask|=1<<Nx_Slot(p,j);
+                assert(mask==255 && !sNxAnchor);
+            }
+        }
+    }
+    Nx_ClearLayout();
+    for(i=0;i<8;i++) assert(Nx_Slot(1,i)==(i+7)%8);
+    gNx[NX_ROTATE]=0;
     Atelier_Open();
     for(p=0;p<HUB_GUIDE;p++) {
         assert(sHubPage==p && sHubStart[p]==k);
@@ -75,7 +92,7 @@ int main(void) {
         }
         press(BTN_R);
     }
-    assert(k==66 && gOotfaCheats==0 && gOotfaView==FA_VIEW_DEFAULT && gOotfaOptions==FA_DEFAULT);
+    assert(k==68 && gOotfaCheats==0 && gOotfaView==FA_VIEW_DEFAULT && gOotfaOptions==FA_DEFAULT);
     press(BTN_A); press(BTN_R); press(BTN_R);
     assert(!sHubPage);
     press(BTN_Z); press(BTN_Z); press(BTN_Z); press(BTN_DDOWN);
@@ -90,7 +107,7 @@ int main(void) {
         subprocess.run(['cc','-std=c99','-Wall','-Werror','-Wno-unused-const-variable','-fsanitize=undefined',
                         '-fno-sanitize-recover=all','-x','c','-','-o',exe],input=source,text=True,check=True)
         subprocess.run([exe],check=True)
-    print('66 settings: default values, forward, reverse, reset, favorites, 16 pages and goal checks passed')
+    print('68 settings: default values, forward, reverse, reset, favorites, 16 pages and goal checks passed')
 
 if __name__=='__main__':
     test(Path(sys.argv[1]))

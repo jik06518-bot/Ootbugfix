@@ -7,7 +7,7 @@
 +    if (frame % 30 == 0 && getenv("QA_NEXT")) {
 +        uint32_t t=strtoul(getenv("QA_NEXT"),NULL,16);
 +        fprintf(trace_file,"{\"kind\":\"journey\",\"frame\":%u,\"journal\":%u,\"values\":[",frame,debug_read8(strtoul(getenv("QA_JOURNAL"),NULL,16)));
-+        for(int i=0;i<17;i++) fprintf(trace_file,"%s%u",i?",":"",debug_read8(t+i));
++        for(int i=0;i<19;i++) fprintf(trace_file,"%s%u",i?",":"",debug_read8(t+i));
 +        fprintf(trace_file,"]}\n");
 +    }
 +    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
