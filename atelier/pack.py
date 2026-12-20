@@ -91,13 +91,20 @@ def donor_profiles(us10, read, address):
         yield blocks,edits
 
 
-def build(polish=False):
+def build(polish=False, extra=False):
+    polish = polish or extra
     work=Path('private/polish') if polish else WORK
     name='ootfa-us12-polish' if polish else NAME
+    if extra:
+        from title.pack import POLISH, install
+        work=Path('private/extra')
+        name='ootfa-us12-extra'
     raw=(work/'private/ootfa-us12-plus.z64').read_bytes()
     clean=checked(Path('private/us12.z64').read_bytes(),REVISIONS['12'][1],'US12')
     us10=checked(Path('private/us10.z64').read_bytes(),REVISIONS['10'][1],'US10')
-    if polish:
+    if extra:
+        prior=checked(Path('private/polish/ootfa-us12-polish.z64').read_bytes(),POLISH,'Polish')
+    elif polish:
         prior=checked((WORK/(NAME+'.z64')).read_bytes(),
                       '703712b2a42b17e848ed7896e47bf98cbefaf46224137fc2942658609f505a7b','atelier')
     else:
@@ -155,7 +162,9 @@ def build(polish=False):
     result=fix_crc6105(bytes(game))
     if not verify_crc6105(result) or read_dma_table(result,DMA)!=table:
         raise ValueError('CRC or native DMA layout')
-    if polish:
+    if extra:
+        result=install(result,clean)
+    elif polish:
         from polish.check import check_banks
         check_banks(result)
     target=work/(name+'.z64')
@@ -182,6 +191,7 @@ if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--flips',type=Path)
     ap.add_argument('--polish',action='store_true')
+    ap.add_argument('--extra',action='store_true')
     args=ap.parse_args()
-    outputs=build(args.polish)
+    outputs=build(args.polish, args.extra)
     if args.flips: patches(args.flips,*outputs)

@@ -1,6 +1,30 @@
 --- a/input.c
 +++ b/input.c
-@@ -230,4 +230,84 @@
+@@ -165,6 +165,23 @@
+     Observation current;
+     uint32_t address, message;
+     if (!fixture_enabled) return;
++    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
++        uint32_t t=strtoul(getenv("QA_ATELIER"),NULL,16);
++        uint32_t d=strtoul(getenv("QA_SLOTS"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"atelier\",\"frame\":%u,\"values\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u],\"model\":%u,\"error\":%u,\"mute\":%u,\"run\":%u,\"pad\":[%u,%u,%u]}\n",
++            frame,debug_read8(t),debug_read8(t+1),debug_read8(t+2),debug_read8(t+3),debug_read8(t+4),
++            debug_read8(t+5),debug_read8(t+6),debug_read8(t+7),debug_read8(t+8),debug_read8(t+9),
++            debug_read8(strtoul(getenv("QA_PROFILE"),NULL,16)),debug_read8(strtoul(getenv("QA_ERROR"),NULL,16)),
++            debug_read8(strtoul(getenv("QA_MUTED"),NULL,16)),debug_read8(strtoul(getenv("QA_SPRINT"),NULL,16)),
++            debug_read8(d),debug_read8(d+1),debug_read8(d+2));
++    }
++    if(frame%30==0 && getenv("QA_CHEATS")) {
++        uint32_t addr=strtoul(getenv("QA_CHEATS"),NULL,16);
++        uint32_t style=strtoul(getenv("QA_STYLE"),NULL,16);
++        uint32_t active=strtoul(getenv("QA_OPEN"),NULL,16);
++        uint32_t flags=strtoul(getenv("QA_FLAGS"),NULL,16);
++        fprintf(trace_file,"{\"kind\":\"flags\",\"frame\":%u,\"cheats\":%u,\"look\":%u,\"open\":%u,\"options\":%u}\n",frame,debug_read16(addr),debug_read8(style),debug_read8(active),debug_read16(flags));
++    }
+     if (!observed_play || !valid_play(observed_play)) {
+         observed_play = 0;
+         /* The live GameState is a local Graph_Thread pointer. Locate its
+@@ -230,4 +247,67 @@
          fflush(trace_file);
      }
 +    if (frame % 5 == 0 && getenv("QA_BLADE") && observed_play && current.player >= 0x80000400 && current.player < 0x80400000) {
@@ -12,16 +36,6 @@
 +        fprintf(trace_file,"{\"kind\":\"polish\",\"frame\":%u,\"opts\":[%u,%u,%u],\"page\":%u,\"color\":%u}\n",
 +            frame,debug_read8(strtoul(getenv("QA_BLADE"),NULL,16)),debug_read8(strtoul(getenv("QA_PAGE_SPEED"),NULL,16)),
 +            debug_read8(strtoul(getenv("QA_READER"),NULL,16)),debug_read16(observed_play+0x10760+0x1e8),color);
-+    }
-+    if (frame % 30 == 0 && getenv("QA_ATELIER")) {
-+        uint32_t t=strtoul(getenv("QA_ATELIER"),NULL,16);
-+        uint32_t d=strtoul(getenv("QA_SLOTS"),NULL,16);
-+        fprintf(trace_file,"{\"kind\":\"atelier\",\"frame\":%u,\"values\":[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u],\"model\":%u,\"error\":%u,\"mute\":%u,\"run\":%u,\"pad\":[%u,%u,%u]}\n",
-+            frame,debug_read8(t),debug_read8(t+1),debug_read8(t+2),debug_read8(t+3),debug_read8(t+4),
-+            debug_read8(t+5),debug_read8(t+6),debug_read8(t+7),debug_read8(t+8),debug_read8(t+9),
-+            debug_read8(strtoul(getenv("QA_PROFILE"),NULL,16)),debug_read8(strtoul(getenv("QA_ERROR"),NULL,16)),
-+            debug_read8(strtoul(getenv("QA_MUTED"),NULL,16)),debug_read8(strtoul(getenv("QA_SPRINT"),NULL,16)),
-+            debug_read8(d),debug_read8(d+1),debug_read8(d+2));
 +    }
 +    if (frame % 30 == 0 && getenv("QA_WHEEL") && observed_play && current.player) {
 +        uint32_t s=fixture_save_context;
@@ -50,13 +64,6 @@
 +        fprintf(trace_file,"{\"kind\":\"camera\",\"frame\":%u,\"view\":%u,\"mode\":%u,\"setting\":%u,\"yaw\":%u,\"pos\":[%u,%u,%u,%u],\"fov\":%u}\n",
 +                frame,debug_read8(view),debug_read16(cam+0x144),debug_read16(cam+0x142),current.player_yaw,
 +                debug_read32(cam+0x50),debug_read32(cam+0x58),debug_read32(cam+0x5c),debug_read32(cam+0x64),debug_read32(cam+0xfc));
-+    }
-+    if(frame%30==0 && getenv("QA_CHEATS")) {
-+        uint32_t addr=strtoul(getenv("QA_CHEATS"),NULL,16);
-+        uint32_t style=strtoul(getenv("QA_STYLE"),NULL,16);
-+        uint32_t active=strtoul(getenv("QA_OPEN"),NULL,16);
-+        uint32_t flags=strtoul(getenv("QA_FLAGS"),NULL,16);
-+        fprintf(trace_file,"{\"kind\":\"flags\",\"frame\":%u,\"cheats\":%u,\"look\":%u,\"open\":%u,\"options\":%u}\n",frame,debug_read16(addr),debug_read8(style),debug_read8(active),debug_read16(flags));
 +    }
 +    if (frame % 120 == 0) {
 +        fprintf(trace_file,"{\"kind\":\"horse\",\"frame\":%u,\"scene\":%u,\"owned\":%u,\"state\":%u,\"age\":%u,\"boots\":%u}\n",

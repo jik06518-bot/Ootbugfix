@@ -19,7 +19,7 @@ qa = Path(__file__).resolve().parent
 sides = {'east': (1, 0x292), 'west': (2, 0x28E), 'south': (3, 0x28A)}
 entrances = {'water': 0x10, 'heat': 0x147, 'magic': 0x211}
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('test', choices=['polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
+parser.add_argument('test', choices=['extra','polish','atelier','assist','wheel', 'tune', 'recover', 'save', 'quick', *entrances, 'box', 'view', 'normal', *sides])
 parser.add_argument('save', type=Path, help='Mupen64Plus SRAM with a valid first slot')
 parser.add_argument('linker', type=Path, help='matching Plus .map file')
 parser.add_argument('ref', type=Path, help='pinned OoTFA source')
@@ -93,8 +93,20 @@ def verify(trace):
     if args.test in ('recover', 'save'):
         assert any(r['scene'] == 0x43 and r['frame'] >= 1980 for r in states)
         verify_slots(word_swap(initial), word_swap(save_path.read_bytes()), args.test == 'save')
+    elif args.test == 'extra':
+        flags = {r['frame']:r['open'] for r in events('flags')}
+        wardrobe = {r['frame']:r for r in events('atelier')}
+        for at,expected in [(960,0),(1680,0),(1950,0),(2010,1),(2220,1),
+                            (2310,0),(2400,1),(2520,0),(2640,0)]:
+            assert flags[at] == expected, (at,flags[at])
+        assert wardrobe[2010]['values']==[0]*10
+        assert wardrobe[2100]['values']==[1]+[0]*9
+        assert wardrobe[3900]['model']==1
+        assert not any(e['error'] for e in wardrobe.values())
+        assert any(e['frame']>=3840 and e['scene']==0x43 for e in states)
+        assert save_path.read_bytes()==initial, 'Unexpected change to test SRAM'
     elif args.test == 'polish':
-        polish_run.verify(trace,args.model,args.child,args.area)
+        polish_run.verify(trace,args.model,args.child,args.area,polish_run.delay(linker))
     elif args.test == 'atelier':
         import atelier_run
         atelier_run.verify(trace,args.model,args.child)
@@ -140,7 +152,8 @@ def verify(trace):
         assert all(r['options'] == 1784 and not r['cheats'] for r in events('flags') if r['frame'] >= 2040)
     elif args.test == 'quick':
         views = {r['frame']: r['view'] for r in events('camera')}
-        flags = {r['frame']: (views[r['frame']], r['options'], r['cheats'], r['open']) for r in events('flags')}
+        flags = {r['frame']: (views[r['frame']], r['options'], r['cheats'], r['open'])
+                 for r in events('flags') if r['frame'] in views}
         # Wide view, lower contrast and double damage persist across closing pause.
         # R on a settings page must restore the snapshot without disabling life.
         for at, val in {2040:(24,1784,0,0), 2640:(24,1784,1,1), 2820:(25,1784,1,1),
@@ -228,8 +241,17 @@ elif args.test == 'tune':
     cfg = configuration(linker)
     env['QA_TUNE'] = re.search(r'0x([0-9a-f]+) +gOotfaTune\b',linker)[1]
     script, shots = 'tune.txt', '2230,2870,2990,3110,3230,3350,3500,3790,4070,4160,4800,4890,5310'
+elif args.test == 'extra':
+    if ' Atelier_Open' not in linker:
+        parser.error('extra needs the Extras file-select build')
+    cfg = configuration(linker)
+    for key,symbol in [('OPEN','gAtOpen'),('ATELIER','gAt'),('SLOTS','gAtPad'),('PROFILE','gAtPrevious'),
+                       ('MUTED','gAtMuted'),('SPRINT','gAtSprint'),('ERROR','gAtError')]:
+        env['QA_'+key] = re.search(r'0x([0-9a-f]+) +'+symbol+r'\b',linker)[1]
+    script, shots = 'extra.txt', '480,750,1050,1660,1770,1860,1950,2020,2110,2200,2310,2400,2520,2630,2870,3960'
 elif args.test == 'polish':
-    cfg = configuration(linker, window=(2800,3110),source_scene=0x34 if args.child else 0x43,
+    cfg = configuration(linker, window=tuple(t+polish_run.delay(linker) for t in (2800,3110)),
+                        source_scene=0x34 if args.child else 0x43,
                         entrance=polish_run.AREAS[args.area][0]) if args.area else configuration(linker)
     script, shots = polish_run.script(folder,env,linker,args.model,args.child,args.area)
 elif args.test == 'atelier':

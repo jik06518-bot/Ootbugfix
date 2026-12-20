@@ -6,6 +6,11 @@ AREAS={'field':(0xCD,0x51),'village':(0xDB,0x52),'forest':(0xEE,0x55),'ranch':(0
 SWORD=((0x21fe8,0x14168),)*3 + ((0xf120,0x2a208),(0xf9e0,0x14168))
 
 
+def delay(linker):
+    # File select needs an extra menu visit. Keep 30/120/600 frame sampling in phase.
+    return 600 if ' Atelier_Open' in linker else 0
+
+
 def script(folder,env,linker,model,child,area):
     def addr(symbol): return re.search(r'0x([0-9a-f]+) +'+symbol+r'\b',linker)[1]
     for key,symbol in [('ATELIER','gAt'),('SLOTS','gAtPad'),('PROFILE','gAtPrevious'),('MUTED','gAtMuted'),
@@ -15,20 +20,32 @@ def script(folder,env,linker,model,child,area):
     env['QA_SWORD_OFFSET']=format(SWORD[model][int(child)]+4,'x')
     env['QA_WHEEL']='1'
     keys=[]
+    offset=0
     def press(at,b,x=0,y=0):
+        at += offset
         keys.append(f'{at} {at+8} {b} {x} {y}')
-    press(320,'2000')
-    for i in range(model): press(380+30*i,'0080')
-    for i in range(4): press(540+45*i,'0004')
-    press(740,'0080')
-    press(800,'1000')
-    press(845,'0080')
-    press(890,'0004')
-    press(935,'0080')
-    press(1030,'0040')
-    press(1100,'0010')
+    extras = delay(linker)
+    if extras:
+        press(1200,'0010')   # title -> file select
+        press(1710,'0008')  # wrap from File 1 to Extras
+        press(1760,'0080')
+        commands = ['0080']*model + ['0004']*4 + ['0080','1000','0080','0004','0080','0040','0004']
+        for i,button in enumerate(commands):
+            press(1800+24*i,button)
+    else:
+        press(320,'2000')
+        for i in range(model): press(380+30*i,'0080')
+        for i in range(4): press(540+45*i,'0004')
+        press(740,'0080')
+        press(800,'1000')
+        press(845,'0080')
+        press(890,'0004')
+        press(935,'0080')
+        press(1030,'0040')
+        press(1100,'0010')
+    offset = extras
     for i in (1600,1900,2200): press(i,'0080')
-    shots=[755,2450,2670]
+    shots=[1250 if extras else 755,2450,2670]
     if area:
         shots.extend([3520,3830,4170])
     else:
@@ -54,11 +71,11 @@ def script(folder,env,linker,model,child,area):
         shots.extend([3020,3080,3410,3500,3590,3920,4020,4250,4390,4590,4750,4910,5190,5290,5430])
     path=folder/'polish.txt'
     path.write_text('\n'.join(keys)+'\n')
-    return path,','.join(map(str,shots))
+    return path,','.join((str(t+offset) for t in shots))
 
 
-def verify(trace,model,child,area):
-    def rows(kind):return {e['frame']:e for e in trace if e['kind']==kind}
+def verify(trace,model,child,area,offset=0):
+    def rows(kind):return {e['frame']-offset:e for e in trace if e['kind']==kind}
     settings=rows('atelier')
     assert settings[2670]['model']==model and settings[2670]['values'][4:7]==[1,1,1]
     assert all(not e['error'] for e in settings.values())
@@ -72,7 +89,7 @@ def verify(trace,model,child,area):
         # Observations are emitted on changes and every 600 frames.
         observed=rows('observation')
         last=observed[max(observed)]
-        assert last['frame']>=3600 and rows('horse')[4080]['scene']==scene
+        assert last['frame']>=3600+offset and rows('horse')[4080]['scene']==scene
         assert last['scene']==scene and last['transition']==0, last
         assert live[4020]['color']==original,live[4020]
         return
