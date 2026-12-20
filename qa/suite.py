@@ -12,6 +12,8 @@ import tempfile
 QA = Path(__file__).resolve().parent
 CASES = ('recover', 'save', 'quick', 'tune', 'box', 'water', 'magic', 'heat',
          'normal', 'view', 'west', 'east', 'south')
+CLASSIC = ('classic','journey','hub','child','east','west','south')
+GENERATED = {'journey':'journey_run.py','hub':'hub_run.py','child':'polish_run.py'}
 SMALL = {'recover', 'quick', 'tune', 'box', 'water', 'magic', 'normal', 'west'}
 
 
@@ -40,6 +42,16 @@ def script_for(name):
     return {'box': 'cheat-box', 'recover': 'save'}.get(name, name)
 
 
+def invocation(name, classic):
+    if name not in (CLASSIC if classic else CASES):
+        raise ValueError(f'Unknown scenario for this profile: {name}')
+    script = QA / GENERATED.get(name, script_for(name)+'.txt')
+    extra = ['--small'] if classic or name in SMALL else []
+    if name=='child':
+        extra += ['--model', '3', '--child']
+    return ('polish' if name=='child' else name), script, extra
+
+
 def evidence(folder):
     return fingerprint([folder / 'trace.jsonl', *sorted((folder / 'data/mupen64plus/save').glob('*.sra'))])
 
@@ -61,27 +73,35 @@ def main():
     parser.add_argument('linker', type=Path)
     parser.add_argument('ref', type=Path)
     parser.add_argument('--prefix', type=Path, default=Path('/usr'))
-    parser.add_argument('--rom', type=Path, default=Path('private/ootfa-us12-plus.z64'))
-    parser.add_argument('--only', nargs='+', choices=CASES)
+    parser.add_argument('--rom', type=Path)
+    parser.add_argument('--classic',action='store_true',help='Classic smoke cases, all with 4 MiB')
+    parser.add_argument('--only', nargs='+', choices=sorted(set(CLASSIC+CASES)))
     parser.add_argument('--jobs', type=int, choices=range(1, 5), default=2)
     parser.add_argument('--resume', action='store_true', help='allow matching successful local results')
     args = parser.parse_args()
+    if args.rom is None:
+        args.rom = Path('private/classic/ootfa-us12-classic.z64' if args.classic else 'private/ootfa-us12-plus.z64')
+    cases = CLASSIC if args.classic else CASES
+    if args.only and not set(args.only).issubset(cases):
+        parser.error('Expected cases from: '+', '.join(cases))
     base = [sys.version, platform.platform(), fingerprint(dependencies(args))]
     cache = Path('private/qa-results')
+    if args.classic:
+        cache = cache/'classic'
     cache.mkdir(parents=True, exist_ok=True)
 
     def run(name):
-        small = name in SMALL
+        scenario, script, extra = invocation(name,args.classic)
         record = cache / (name + '.json')
-        key = [*base, name, small, fingerprint([QA / (script_for(name) + '.txt')])]
+        key = [*base, name, scenario, extra, fingerprint([script])]
         previous = reusable(record, key) if args.resume else None
         if previous:
             print(name, 'reused', previous, flush=True)
             return True
         record.unlink(missing_ok=True)
-        cmd = [sys.executable, QA / 'emulator.py', name, args.save, args.linker, args.ref,
+        cmd = [sys.executable, QA / 'emulator.py', scenario, args.save, args.linker, args.ref,
                '--prefix', args.prefix, '--rom', args.rom]
-        result = subprocess.run(cmd + (['--small'] if small else []), text=True, capture_output=True)
+        result = subprocess.run(cmd + extra, text=True, capture_output=True)
         if result.returncode:
             print(name, 'failed', result.stdout, result.stderr[-900:], flush=True)
             return False
@@ -93,7 +113,7 @@ def main():
         return True
 
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = list(pool.map(run, dict.fromkeys(args.only or CASES)))
+        results = list(pool.map(run, dict.fromkeys(args.only or cases)))
     print(sum(results), '/', len(results), 'successful or reused')
     return int(not all(results))
 

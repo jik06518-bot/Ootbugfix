@@ -13,6 +13,18 @@ class ResumeTests(unittest.TestCase):
             self.assertTrue((suite.QA / (suite.script_for(case) + '.txt')).is_file())
         self.assertTrue(suite.SMALL < set(suite.CASES))
 
+    def test_classic_scripts_and_flags(self):
+        for case in suite.CLASSIC:
+            name,script,flags=suite.invocation(case,True)
+            self.assertTrue(script.is_file())
+            self.assertIn('--small',flags)
+            if case=='child':
+                self.assertEqual((name, script.name),('polish','polish_run.py'))
+                self.assertEqual(flags[1:],['--model','3','--child'])
+        self.assertNotIn('--small',suite.invocation('east',False)[2])
+        with self.assertRaises(ValueError):
+            suite.invocation('journey',False)
+
     def test_result_must_match_inputs_and_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

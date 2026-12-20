@@ -23,6 +23,17 @@ class CheckTests(unittest.TestCase):
         self.assertNotIn('--resume',cmd)
         self.assertEqual(cmd[-3:],['--only','west','east'])
 
+    def test_classic_uses_matching_pair_without_editing_config(self):
+        conf=dict(save='s', linker='before.map', rom='before.z64', ref='src')
+        args=Namespace(only=['child','west'], fresh=True, jobs=2, classic=True)
+        cmd=check.command(conf,args)
+        self.assertIn('private/classic/game.map',cmd)
+        self.assertIn('private/classic/ootfa-us12-classic.z64',cmd)
+        self.assertIn('--classic',cmd)
+        self.assertNotIn('--resume',cmd)
+        self.assertEqual(cmd[-3:],['--only','child','west'])
+        self.assertEqual(conf['linker'],'before.map')
+
     def test_short_output_retains_failure_and_full_log(self):
         text = 'west reused dir\neast passed dir\nsouth failed details\n'+'X'*1400
         with tempfile.TemporaryDirectory() as folder:

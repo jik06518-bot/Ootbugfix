@@ -12,8 +12,13 @@ LOCAL = ROOT/'private/qa-local.json'
 
 
 def command(config, args):
+    classic = getattr(args,'classic',False)
+    if classic:
+        config = dict(config,linker='private/classic/game.map',rom='private/classic/ootfa-us12-classic.z64')
     cmd = [sys.executable, 'qa/suite.py', config['save'], config['linker'], config['ref'],
            '--prefix', config.get('prefix','/usr'), '--rom', config['rom'], '--jobs', str(args.jobs)]
+    if classic:
+        cmd.append('--classic')
     if not args.fresh:
         cmd.append('--resume')
     if args.only:
@@ -52,6 +57,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--unit',action='store_true',help='only run tests without game files')
     group.add_argument('--only',nargs='+',help='scenario names accepted by qa/suite.py')
+    parser.add_argument('--classic',action='store_true',help='target the private Classic image, map and tests')
     parser.add_argument('--fresh',action='store_true',help='ignore all earlier emulator results')
     parser.add_argument('--jobs',type=int,choices=range(1,5),default=2)
     args = parser.parse_args()
