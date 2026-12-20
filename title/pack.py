@@ -1,12 +1,11 @@
 """Private USA 1.2 Persian start screen. Only title textures change."""
 from pathlib import Path
-import argparse
 import struct
 import crunch64
-from atelier.pack import (BASE, DMA, REVISIONS, checked, digest, fix_crc6105, patches,
+from atelier.pack import (BASE, DMA, fix_crc6105,
                           read_dma_table, unpack, verify_crc6105)
 from polish.check import check_banks
-from .assets import title_object, subtitle
+from .assets import title_object, clear_subtitle
 
 WORK = Path('private/title')
 POLISH = '44b57d001ed8232838438d53e17654923e84a18e25d496d530bd22cba47e6bc0'
@@ -21,7 +20,7 @@ def install(rom, clean):
     table = read_dma_table(rom, DMA)
     original = unpack(clean, read_dma_table(clean, DMA)[OBJECT])
     updates = {
-        ACTOR: subtitle(unpack(rom,table[ACTOR]),WORK),
+        ACTOR: clear_subtitle(unpack(rom,table[ACTOR])),
         OBJECT: title_object(unpack(rom,table[OBJECT]), original, WORK),
     }
     start = BASE - 0x20000
@@ -52,20 +51,3 @@ def install(rom, clean):
         raise ValueError('Unexpected changes outside the title')
     check_banks(result)
     return result
-
-
-def build(flips=None):
-    prior = checked(Path('private/polish/ootfa-us12-polish.z64').read_bytes(), POLISH, 'Polish')
-    clean = checked(Path('private/us12.z64').read_bytes(), REVISIONS['12'][1], 'USA 1.2')
-    result = install(prior, clean)
-    target = WORK/'ootfa-us12-title.z64'
-    target.write_bytes(result)
-    print('Title', digest(result), flush=True)
-    if flips:
-        patches(flips, target, clean, prior)
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--flips', type=Path)
-    build(parser.parse_args().flips)

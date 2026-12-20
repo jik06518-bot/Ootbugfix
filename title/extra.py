@@ -136,6 +136,9 @@ def stage(tree,ref,restore=False):
     if base.exists():
         raise ValueError('Already installed')
     edits = {rel:globals()[key]((tree/rel).read_text()) for key,rel in FILES.items()}
+    hooks = ('Atelier_Draw(', 'Atelier_Input(', 'Atelier_Open(')
+    if any(hook in edits[FILES['play']] for hook in hooks) or 'sFaAtHelp[0]' in edits[FILES['panel']]:
+        raise ValueError('Floating Atelier hint or title hook still present')
     text = ink(font_path(ref),'قابلیت‌های مازاد',14,104,15)
     tile = bytearray(b'\xff\0' * (112*16))
     for y in range(text.height):
