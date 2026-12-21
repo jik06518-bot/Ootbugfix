@@ -1,9 +1,11 @@
 """Verify that the menus do not alter any item, scene, room or bank in Next."""
 from pathlib import Path
 import struct
+import hashlib
 
 import crunch64
 
+from .fit import fit
 from atelier.pack import BASE, DIRECTORIES, DMA, NEXT_SHA, checked, read_dma_table, verify_crc6105
 
 
@@ -74,7 +76,7 @@ def verify(old, new):
     addresses = ({int.from_bytes(k[:4],'big') for k in moved},moved)
     # Pinned US 1.2 linker and Next baseline. Only the journal code, file
     # select, pause and shop may change length. Check the expected deltas.
-    growth = {27:384, 32:-416, 33:18608, 78:1040}
+    growth = {27:384, 32:-416, 33:39392, 78:1040}
     # These rooms use gIdentityMtx directly. Reconstruct the full G_MTX
     # commands from both link maps, preserving the geometry and texture bytes.
     matrices = {1205:8, 1211:17, 1212:17, 1213:17, 1214:17, 1215:17, 1331:8}
@@ -113,6 +115,10 @@ def verify(old, new):
         files={}
         for slot,begin,end in struct.iter_unpack('>3I',rom[pos:pos+12*count]):
             raw=crunch64.yaz0.decompress(rom[begin:end])
+            if rom is prior and index==3 and slot==503:
+                raw = fit(raw)
+                if hashlib.sha256(raw).hexdigest() != '24b8af7f6bc68f1c918c365a705b099087e4c79c788c70d2941e986b026d0bf7':
+                    raise ValueError('Unexpected child mask fit')
             if slot<498 or slot>=944:
                 base=content(rom,table[slot])
                 if len(raw)!=len(base):
@@ -133,7 +139,7 @@ def verify(old, new):
     for index in range(DIRECTORIES):
         if profile(prior,a,index)!=profile(new,b,index):
             raise ValueError(f'Profile {index} changed')
-    print(f'Preserved non-code assets and alternate banks. Verified {links} relocated scene references.')
+    print(f'Matched assets and banks with the expected 3DS mask edits. Verified {links} relocated scene references.')
 
 
 if __name__=='__main__':

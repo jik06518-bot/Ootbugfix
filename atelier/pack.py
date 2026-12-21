@@ -154,6 +154,10 @@ def build(polish=False, extra=False, hub=False, journey=False, classic=False):
     vanilla=read_dma_table(clean,DMA)
     landscape={i:enhance(i,read(i),unpack(clean,vanilla[i]),fields) for i in TILES}
     models=[({},[]),(remaster,[]),(refined,[]),*donor_profiles(us10,read,address)]
+    if classic:
+        from classic.fit import fit
+        child_bank = models[3][0]
+        child_bank[503] = fit(child_bank[503])
     groups=[models,[({},[]),(all_objects,[])],[({},[]),(landscape,[])]]
     game.extend(bytes(BASE+DIRECTORIES*4096-len(game)))
     index=0
@@ -194,14 +198,17 @@ def build(polish=False, extra=False, hub=False, journey=False, classic=False):
     target=work/(name+'.z64')
     target.write_bytes(result)
     print('Game',digest(result),len(result),flush=True)
-    return target,clean,prior
+    return target,clean,None if classic else prior
 
 
 def patches(flips,target,clean,prior):
     result=target.read_bytes()
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         src,rebuilt=Path(temp)/'source.z64',Path(temp)/'check.z64'
-        for data,suffix in ((clean,''),(prior,'-addon')):
+        sources = [(clean, '')]
+        if prior is not None:
+            sources.append((prior, '-addon'))
+        for data,suffix in sources:
             bps=Path(temp)/(target.stem+suffix+'.bps')
             src.write_bytes(data)
             subprocess.run([flips,'--create','--exact','--bps',src,target,bps],check=True)
