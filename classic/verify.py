@@ -43,6 +43,17 @@ def room_links(before, after, addresses):
     return links
 
 
+def linked_boot(before):
+    # Next is pinned by SHA. Reconstruct its exact boot image after linking
+    # Classic 2: code grows by 0x180, BSS alignment absorbs 0x10 at its end.
+    # Only these low halves change. Compare every opcode and all other bytes.
+    expected = bytearray(before)
+    for off in (0x168, 0x1A8, 0x1AC, 0x72C, 0x734, 0xA78, 0x1074, 0x108C, 0x1250, 0x126C):
+        lo, = struct.unpack_from('>H', before, off+2)
+        struct.pack_into('>H', expected, off+2, lo + (0x170 if off == 0x1AC else 0x180))
+    return expected
+
+
 def verify(old, new):
     prior = checked(old, NEXT_SHA, 'Next')
     if not verify_crc6105(new):
@@ -61,17 +72,31 @@ def verify(old, new):
     if not moved:
         raise ValueError('Expected shifted scene VROM ranges for Classic')
     addresses = ({int.from_bytes(k[:4],'big') for k in moved},moved)
+    # Pinned US 1.2 linker and Next baseline. Only the journal code, file
+    # select, pause and shop may change length. Check the expected deltas.
+    growth = {27:384, 32:-416, 33:18608, 78:1040}
+    # These rooms use gIdentityMtx directly. Reconstruct the full G_MTX
+    # commands from both link maps, preserving the geometry and texture bytes.
+    matrices = {1205:8, 1211:17, 1212:17, 1213:17, 1214:17, 1215:17, 1331:8}
+    old_mtx = bytes.fromhex('DA380003 80108AA0')
+    new_mtx = bytes.fromhex('DA380003 80108C20')
     links = 0
     for idx,(x,y) in enumerate(zip(a,b)):
         if 27<=idx<498 or idx in (0,2):
-            if idx not in (32,33) and x.size!=y.size:
+            if y.size-x.size != growth.get(idx,0):
                 raise ValueError(f'Unexpected overlay size at {idx}')
             continue
         before,after=content(prior,x),content(new,y)
+        if idx==1:
+            before=linked_boot(before)
         if idx<944:
             if before!=after:
                 raise ValueError(f'Asset {idx} changed')
             continue
+        if idx in matrices:
+            if before.count(old_mtx)!=matrices[idx]:
+                raise ValueError(f'Unexpected matrix references in room {idx}')
+            before = before.replace(old_mtx, new_mtx)
         try:
             links+=room_links(before,after,addresses)
         except ValueError as e:
@@ -96,7 +121,14 @@ def verify(old, new):
             else:
                 files[slot]=raw
         pos+=12*count
-        return files,rom[pos:pos+12*words]
+        edits = rom[pos:pos+12*words]
+        if rom is prior and index in (3,4):
+            # Only target addresses in the equipment data tables move. MIPS
+            # targets in the earlier text segment and both operand words stay put.
+            edits = b''.join(struct.pack('>III', addr + (0x180 if 0x801011B0<=addr<=0x80101798 else 0),
+                                         original, replacement)
+                             for addr,original,replacement in struct.iter_unpack('>III', edits))
+        return files,edits
 
     for index in range(DIRECTORIES):
         if profile(prior,a,index)!=profile(new,b,index):

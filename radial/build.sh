@@ -60,7 +60,7 @@ if [[ "$journey" == true ]]; then
     "$py" -m journey.unit "$tree"
 fi
 if [[ "$profile" == classic ]]; then
-    "$py" -m classic.prepare install "$tree"
+    "$py" -m classic.prepare install "$tree" "$ref"
     "$py" -m journey.unit "$tree"
 fi
 make -C "$tree" -j4 VERSION=ntsc-1.2 REGION=US COMPARE=0

@@ -4,7 +4,9 @@ import shutil
 import sys
 
 from atelier.prepare import change
-from journey.prepare import FS, SCOPE
+from journey.prepare import FS, SCOPE, SHOP, CODE
+from plus_assets import font_path, i4
+from menu_assets import emit
 from .art import tiles
 
 ROOT = Path(__file__).parent
@@ -50,7 +52,24 @@ def pause(s):
         'return Ootfa_Label(g,t,x-t->ink/2,y,color);')+(ROOT/'pause.inc').read_text()
 
 
+def shop(s):
+    start, old = s.split('    g=Gfx_SetupDL_39(g);')
+    if not old.rstrip().endswith('return g;\n}'):
+        raise ValueError('Unexpected shop renderer')
+    anchor = '#include "nx_shop_labels.inc"'
+    return change(start, anchor, anchor+'\n#include "classic_balance.inc"') + (ROOT/'shop.inc').read_text()
+
+
+def history(s):
+    anchor = 'void Nx_LogInput(u16 press) {'
+    s = change(s, anchor, (ROOT/'journal.inc').read_text()+'\n'+anchor)
+    return change(s, '        if (press & (BTN_DLEFT|BTN_DRIGHT))',
+                  '        Classic_LogMove(press);\n        if (press & (BTN_DLEFT|BTN_DRIGHT))')
+
+
 FILES = {
+    SHOP+'nx_shop.inc': shop,
+    CODE+'nx_history.inc': history,
     SCOPE+'ootfa_cheatbox.inc': pause,
     FS+'ootfa_options.inc': settings,
     FS+'ootfa_hub_draw.inc': window,
@@ -59,7 +78,7 @@ FILES = {
 }
 
 
-def stage(tree, restore=False):
+def stage(tree, restore=False, ref=None):
     base = tree/'.classic-base'
     if restore:
         for rel in FILES:
@@ -69,6 +88,11 @@ def stage(tree, restore=False):
     if base.exists():
         raise ValueError('Classic already installed')
     edits = {rel: fn((tree/rel).read_text()) for rel,fn in FILES.items()}
+    font = font_path(ref)
+    emit(tree/SHOP/'classic_balance.inc',font,i4,[
+        ('Balance',['مانده','کسری','تخفیف'],36,12)])
+    emit(tree/SCOPE/'classic_journal.inc',font,i4,[
+        ('LogHelp',['بالا و پایین   مرور نشان‌ها','Z   تازه‌ترین پیام'],122,12)])
     tiles(tree, tree/SCOPE)
     for rel, data in edits.items():
         (base/rel).parent.mkdir(exist_ok=True, parents=True)
@@ -79,4 +103,4 @@ def stage(tree, restore=False):
 if __name__=='__main__':
     if sys.argv[1] not in ('install','restore'):
         raise ValueError('Expected install or restore')
-    stage(Path(sys.argv[2]), sys.argv[1]=='restore')
+    stage(Path(sys.argv[2]), sys.argv[1]=='restore', Path(sys.argv[3]) if sys.argv[1]=='install' else None)
