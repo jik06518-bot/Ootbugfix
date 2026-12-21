@@ -65,6 +65,7 @@ static Gfx* Ootfa_DrawCheats(Gfx* g) {
     if (gNxJournal) {
         g=Nx_Text(g,&sFaNxLog[2+Nx_LogMark()],160,38,215,selected);
         if (Nx_LogMark()) {
+            s32 pins=0;
             gDPPipeSync(g++);
             gDPSetCombineMode(g++,G_CC_PRIMITIVE,G_CC_PRIMITIVE);
             for (i=0;i<8;i++) {
@@ -72,11 +73,17 @@ static Gfx* Ootfa_DrawCheats(Gfx* g) {
                 s32 status=Classic_LogCell(i);
                 g=Ootfa_Box(g,x,55,20,3,status&2?0x9EFFFF:status?0x668BB8:0x253B58);
                 if (status&2) g=Ootfa_Box(g,x+7,59,6,2,0xCAFFFF);
-                if (status&4) g=Ootfa_Box(g,x+7,51,6,3,0xFFD470);
+                if (status&4) {
+                    pins++;
+                    g=Ootfa_Box(g,x+7,51,6,3,0xFFD470);
+                }
             }
             g=Nx_Ink(g);
-            g=Nx_Text(g,&sFaLogHelp[0],218,192,119,0xFFD470);
-            g=Nx_Text(g,&sFaLogHelp[1],100,192,105,0xD8EDFF);
+            if (pins==8) g=Nx_Text(g,sFaFullLog,160,192,220,0xFFD470);
+            else {
+                g=Nx_Text(g,&sFaLogHelp[0],218,192,119,0xFFD470);
+                g=Nx_Text(g,&sFaLogHelp[1],100,192,105,0xD8EDFF);
+            }
         }
         g=Nx_Text(g,&sFaNxLog[5],160,217,240,0x75FFFF);
         return Nx_LogDraw(g);

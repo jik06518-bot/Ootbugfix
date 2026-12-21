@@ -67,7 +67,15 @@ def history(s):
                   '        Classic_LogMove(press);\n        if (press & (BTN_DLEFT|BTN_DRIGHT))')
 
 
+def water(s):
+    anchor = '#include "ootfa_cheatbox.inc"'
+    s = change(s, anchor, anchor+'\n'+(ROOT/'water.inc').read_text())
+    end = '    CLOSE_DISPS(play->state.gfxCtx, "../z_kaleido_scope_PAL.c", 3254);'
+    return change(s, end, '    OVERLAY_DISP = Classic_Water(play,OVERLAY_DISP);\n'+end)
+
+
 FILES = {
+    SCOPE+'z_kaleido_scope.c': water,
     SHOP+'nx_shop.inc': shop,
     CODE+'nx_history.inc': history,
     SCOPE+'ootfa_cheatbox.inc': pause,
@@ -92,7 +100,23 @@ def stage(tree, restore=False, ref=None):
     emit(tree/SHOP/'classic_balance.inc',font,i4,[
         ('Balance',['مانده','کسری','تخفیف'],36,12)])
     emit(tree/SCOPE/'classic_journal.inc',font,i4,[
-        ('LogHelp',['بالا و پایین   مرور نشان‌ها','Z   تازه‌ترین پیام'],122,12)])
+        ('LogHelp',['بالا و پایین   مرور نشان‌ها','Z   تازه‌ترین پیام'],122,12),
+        ('FullLog',['برای ثبت پیام تازه یک نشان را بردار'],222,12)])
+    emit(tree/SCOPE/'classic_water.inc',font,i4,[
+        ('Water',[
+            'راهنما   C بالا را نگه دار','راهنمای معبد آب','کنار نشان، لالایی زلدا را بنواز',
+            '۱    پایین     بالای راهروی شرقی','۲    میانی     داخل برج مرکزی',
+            '۳    بالا       بالکن غربی',
+            'در برج، آب را تا طبقهٔ دوم بالا ببر',
+            'در شرق، دیوار ترک‌خورده را پیدا کن',
+            'از آبشار غربی به سوی قلاب بلند برو',
+            'برای کلید بزرگ، راه شمال را بگرد',
+            'در طبقهٔ بالا، از شیب لغزنده بگذر',
+            'زیر سکوی شناور برج را بررسی کن',
+            'برای بازگشت، C بالا را رها کن',
+            'سبز نشان‌دهندهٔ سطح کنونی آب است',
+            'برای باز شدن نرده، چشم جنوب را بزن',
+        ],198,13)])
     tiles(tree, tree/SCOPE)
     for rel, data in edits.items():
         (base/rel).parent.mkdir(exist_ok=True, parents=True)
